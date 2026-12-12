@@ -1,0 +1,52 @@
+{
+  "cell": 256,
+  "frames": 16,
+  "cols": 4,
+  "flapPeriod": 0.75,
+  "species": {
+    "blackbird": {
+      "name": "Blackbird",
+      "swatch": "#1b1b1f",
+      "accent": "#ffb21a",
+      "body": [
+        0.5021,
+        0.3573,
+        0.8101,
+        0.5633
+      ]
+    },
+    "thrush": {
+      "name": "Thrush",
+      "swatch": "#8a6a4a",
+      "accent": "#f1e2c4",
+      "body": [
+        0.5021,
+        0.3573,
+        0.8101,
+        0.5633
+      ]
+    },
+    "robin": {
+      "name": "Robin",
+      "swatch": "#e2652a",
+      "accent": "#ff9a4d",
+      "body": [
+        0.5021,
+        0.3573,
+        0.8101,
+        0.5633
+      ]
+    },
+    "starling": {
+      "name": "Starling",
+      "swatch": "#2f4f5f",
+      "accent": "#7ee0c4",
+      "body": [
+        0.5021,
+        0.3573,
+        0.8101,
+        0.5633
+      ]
+    }
+  }
+}
