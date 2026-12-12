@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1020">
+<meta name="description" content="Blackbird: Dawn Flight. Hold to fly, glide to rest, eat berries, dodge hawks and lightning.">
+<title>Blackbird: Dawn Flight</title>
+<meta name="claude:search" content="A side-scrolling flying game starring a realistic blackbird. Hold to flap and climb, let go to glide, manage stamina, eat berries for score chains and dodge hawks, trees, hanging vines and lightning storms. Painted parallax hills and forest shift from dawn through day and dusk to a starry night. An endless runner / arcade flyer for keyboard, mouse and touch.">
+<style>
+  :root {
+    --ink: #f6f1e7;
+    --muted: #c9cbd6;
+    --panel: rgba(12, 16, 30, 0.78);
+    --accent: #ffb21a;
+    --accent-ink: #2a1600;
+    --danger: #ff5c5c;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #0b1020; color: var(--ink);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+
+  .overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 24px; pointer-events: none;
+  }
+  .overlay[hidden] { display: none; }
+  .panel {
+    pointer-events: auto; background: var(--panel); backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px; padding: 28px 32px; max-width: 460px; width: 100%;
+    text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+    animation: pop .28s cubic-bezier(.2,1.4,.4,1);
+  }
+  @keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+  h1 { margin: 0 0 4px; font-size: clamp(28px, 5vw, 42px); letter-spacing: .5px; line-height: 1.1; }
+  h1 .sub { display: block; font-size: .5em; color: var(--accent); font-weight: 600; letter-spacing: 3px; text-transform: uppercase; margin-top: 6px; }
+  h2 { margin: 0 0 12px; font-size: 28px; }
+  p { margin: 8px 0; color: var(--muted); line-height: 1.45; font-size: 15px; }
+  .how { text-align: left; margin: 16px 0 18px; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+  .how li { display: flex; gap: 10px; align-items: center; margin: 7px 0; }
+  .how img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+  .how .ico { width: 28px; text-align: center; flex: none; font-size: 18px; }
+  kbd { background: rgba(255,255,255,.12); border-radius: 5px; padding: 1px 6px; font: inherit; font-size: 12px; color: var(--ink); }
+  .btn {
+    appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: 18px;
+    padding: 14px 28px; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+    box-shadow: 0 6px 0 #b86f00, 0 10px 24px rgba(0,0,0,.35); transition: transform .08s, box-shadow .08s;
+    min-width: 180px;
+  }
+  .btn:hover { filter: brightness(1.06); }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b86f00, 0 6px 16px rgba(0,0,0,.35); }
+  .btn:focus-visible, .chip:focus-visible, .icon-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .btn.secondary { background: rgba(255,255,255,.14); color: var(--ink); box-shadow: 0 6px 0 rgba(0,0,0,.35); }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .chip {
+    appearance: none; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06);
+    color: var(--ink); font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  }
+  .chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; opacity: .75; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 8px; }
+  .stat { background: rgba(255,255,255,.06); border-radius: 12px; padding: 10px; }
+  .stat b { display: block; font-size: 24px; color: var(--ink); }
+  .stat span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .badge { display: inline-block; background: var(--danger); color: #fff; font-weight: 800; font-size: 12px; letter-spacing: 2px; padding: 4px 10px; border-radius: 999px; margin-bottom: 8px; animation: pulse 1s infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.08); } }
+  .best { font-size: 14px; color: var(--muted); margin-top: 12px; }
+  .icon-btn {
+    position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+    width: 46px; height: 46px; border-radius: 50%; border: 0; cursor: pointer;
+    background: rgba(10,14,28,.55); color: #fff; font-size: 18px; font-weight: 800; z-index: 5;
+  }
+  .icon-btn[hidden] { display: none; }
+  #loading { flex-direction: column; gap: 14px; color: var(--muted); font-size: 14px; }
+  .bar { width: 220px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .rotate-hint { display: none; font-size: 13px; color: var(--accent); margin-top: 10px; }
+  @media (orientation: portrait) and (max-width: 700px) { .rotate-hint { display: block; } }
+  .panel { max-height: calc(100vh - 24px); overflow-y: auto; }
+  @media (max-height: 520px) {
+    .overlay { padding: 10px; }
+    .panel { padding: 14px 20px; max-width: 560px; border-radius: 16px; }
+    h1 { font-size: 26px; } h1 .sub { font-size: 12px; margin-top: 2px; }
+    h2 { font-size: 22px; margin-bottom: 6px; }
+    .how { margin: 8px 0 10px; font-size: 12.5px; columns: 2; column-gap: 18px; }
+    .how li { margin: 4px 0; break-inside: avoid; }
+    .how img, .how .ico { width: 20px; height: 20px; font-size: 14px; }
+    .stats { margin: 8px 0 4px; gap: 6px; grid-template-columns: repeat(4, 1fr); }
+    .stat { padding: 6px; } .stat b { font-size: 18px; } .stat span { font-size: 10px; }
+    .btn { padding: 10px 24px; font-size: 16px; min-width: 150px; }
+    .row { margin-top: 8px; } .best { margin-top: 6px; } .badge { margin-bottom: 4px; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Blackbird game area"></canvas>
+<div id="live" class="sr" aria-live="polite"></div>
+
+<button id="pauseBtn" class="icon-btn" aria-label="Pause" hidden>II</button>
+
+<div id="loading" class="overlay">
+  <div>Loading…</div>
+  <div class="bar"><i id="loadBar"></i></div>
+</div>
+
+<div id="title" class="overlay" hidden>
+  <div class="panel" role="dialog" aria-labelledby="titleHead">
+    <h1 id="titleHead">Blackbird<span class="sub">Dawn Flight</span></h1>
+    <ul class="how">
+      <li><span class="ico">⬆</span><span><b>Hold</b> to flap and climb (<kbd>Space</kbd>, <kbd>↑</kbd>, mouse or touch). <b>Let go</b> to glide.</span></li>
+      <li><span class="ico">▮</span><span>Flapping uses <b>stamina</b>. Gliding slowly restores it.</span></li>
+      <li><img src="assets/berries.png" alt=""><span>Berries refill stamina. Chain them for a score multiplier.</span></li>
+      <li><img src="assets/feather.png" alt=""><span>Golden feathers give a shield that blocks one hit.</span></li>
+      <li><span class="ico">⚠</span><span>Dodge hawks, trees, the ground and lightning.</span></li>
+    </ul>
+    <button class="btn" id="playBtn">Play</button>
+    <div class="row">
+      <button class="chip" id="sfxToggle" aria-pressed="true">Sound</button>
+      <button class="chip" id="musicToggle" aria-pressed="true">Music</button>
+    </div>
+    <div class="best" id="titleBest"></div>
+    <div class="rotate-hint">Turn your phone sideways for the best view.</div>
+  </div>
+</div>
+
+<div id="pause" class="overlay" hidden>
+  <div class="panel" role="dialog" aria-labelledby="pauseHead">
+    <h2 id="pauseHead">Paused</h2>
+    <p>Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume.</p>
+    <div class="row">
+      <button class="btn" id="resumeBtn">Resume</button>
+    </div>
+    <div class="row">
+      <button class="chip" id="sfxToggle2" aria-pressed="true">Sound</button>
+      <button class="chip" id="musicToggle2" aria-pressed="true">Music</button>
+      <button class="chip" id="quitBtn">Quit to title</button>
+    </div>
+  </div>
+</div>
+
+<div id="over" class="overlay" hidden>
+  <div class="panel" role="dialog" aria-labelledby="overHead">
+    <div id="newBest" class="badge" hidden>NEW BEST</div>
+    <h2 id="overHead">Grounded!</h2>
+    <div class="stats">
+      <div class="stat"><b id="sScore">0</b><span>Score</span></div>
+      <div class="stat"><b id="sBest">0</b><span>Best</span></div>
+      <div class="stat"><b id="sDist">0 m</b><span>Distance</span></div>
+      <div class="stat"><b id="sBerries">0</b><span>Berries</span></div>
+    </div>
+    <div class="row">
+      <button class="btn" id="retryBtn">Fly again</button>
+    </div>
+    <div class="row">
+      <button class="chip" id="menuBtn">Title screen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+(() => {
+// ========================================================================
+//  Constants
+// ========================================================================
+const VIEW_H = 720;
+const MIN_W = 1000, MAX_W = 1700;
+const GROUND_H = 64;
+const STEP = 1 / 120;                  // fixed physics step
+const SPRITE = { cell: 256, cols: 4, frames: 16, flapPeriod: 0.75,
+                 bird: { body: [0.5021, 0.3573, 0.8101, 0.5633] },
+                 hawk: { body: [0.1899, 0.3573, 0.4979, 0.5633] } };
+const BIRD_SIZE = 210;                 // on-screen sprite cell size (logical px)
+const HAWK_SIZE = 250;
+const GLIDE_FRAME = 3;
+const PHYS = {
+  gravity: 1450, thrust: 3100, maxUp: 560, maxDown: 700, glideFall: 250, kick: 260,
+  staminaMax: 100, drain: 26, regen: 11, lockout: 18,
+};
+const LIVES = 3;
+const STORE_KEY = "blackbird.v1";
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ========================================================================
+//  Canvas & scaling
+// ========================================================================
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let W = 1280, H = VIEW_H, scale = 1, offX = 0, offY = 0, dpr = 1;
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = window.innerWidth, ch = window.innerHeight;
+  W = Math.round(Math.min(MAX_W, Math.max(MIN_W, (cw / ch) * VIEW_H)));
+  scale = Math.min(cw / W, ch / H);
+  offX = (cw - W * scale) / 2;
+  offY = (ch - H * scale) / 2;
+  canvas.width = Math.round(cw * dpr);
+  canvas.height = Math.round(ch * dpr);
+}
+window.addEventListener("resize", resize);
+resize();
+
+// ========================================================================
+//  Persistence
+// ========================================================================
+const store = (() => {
+  let data = { best: 0, sfx: true, music: true };
+  try { Object.assign(data, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); } catch (e) {}
+  return {
+    get: k => data[k],
+    set(k, v) { data[k] = v; try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {} },
+  };
+})();
+
+// ========================================================================
+//  Utilities
+// ========================================================================
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const choice = arr => arr[(Math.random() * arr.length) | 0];
+function hash(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function noise(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return lerp(hash(i), hash(i + 1), u); }
+function fbm(x) { return noise(x) * 0.6 + noise(x * 2.1 + 17) * 0.28 + noise(x * 4.3 + 41) * 0.12; }
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function mix(c1, c2, t) { return [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)]; }
+const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+
+// ========================================================================
+//  Assets
+// ========================================================================
+const images = {};
+function loadImages(list, onProgress) {
+  let done = 0;
+  return Promise.all(list.map(([key, src]) => new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => { images[key] = img; onProgress(++done / list.length); res(); };
+    img.onerror = () => rej(new Error("Could not load " + src));
+    img.src = src;
+  })));
+}
+
+// ========================================================================
+//  Audio (all synthesised with Web Audio: no audio files to load)
+// ========================================================================
+const audio = (() => {
+  let ac = null, master, sfxBus, musicBus, noiseBuf, windSrc, windGain;
+  let sfxOn = store.get("sfx"), musicOn = store.get("music");
+  let nextNote = 0, musicStep = 0;
+  const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
+
+  function ensure() {
+    if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = new AC();
+    master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
+    sfxBus = ac.createGain(); sfxBus.gain.value = sfxOn ? 1 : 0; sfxBus.connect(master);
+    musicBus = ac.createGain(); musicBus.gain.value = musicOn ? 0.5 : 0; musicBus.connect(master);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // looping wind bed
+    windSrc = ac.createBufferSource(); windSrc.buffer = noiseBuf; windSrc.loop = true;
+    const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500;
+    windGain = ac.createGain(); windGain.gain.value = 0;
+    windSrc.connect(lp).connect(windGain).connect(sfxBus); windSrc.start();
+    nextNote = ac.currentTime + 0.2;
+  }
+  function env(g, t, a, peak, d) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  }
+  function tone(freq, dur, type = "sine", vol = 0.2, when = 0, bus = sfxBus, slide = 0) {
+    if (!ac) return;
+    const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
+    env(g, t, 0.008, vol, dur); o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noiseHit(dur, freq, q, vol, type = "bandpass", when = 0) {
+    if (!ac) return;
+    const t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf; s.playbackRate.value = rand(0.8, 1.2);
+    f.type = type; f.frequency.value = freq; f.Q.value = q;
+    env(g, t, 0.01, vol, dur); s.connect(f).connect(g).connect(sfxBus);
+    s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  return {
+    unlock: ensure,
+    flap() { noiseHit(0.09, rand(700, 950), 1.2, 0.22); },
+    berry(combo) { const b = 660 * Math.pow(2, Math.min(combo - 1, 6) / 12); tone(b, 0.12, "triangle", 0.18); tone(b * 1.5, 0.16, "sine", 0.14, 0.06); },
+    shield() { [0, 4, 7, 12].forEach((s, i) => tone(523 * Math.pow(2, s / 12), 0.25, "sine", 0.12, i * 0.06)); },
+    shieldBreak() { tone(900, 0.3, "triangle", 0.15, 0, sfxBus, 0.4); noiseHit(0.2, 3000, 0.7, 0.12, "highpass"); },
+    hit() { tone(140, 0.35, "sine", 0.45, 0, sfxBus, 0.4); noiseHit(0.25, 600, 0.6, 0.3, "lowpass"); },
+    thunder() { noiseHit(1.4, 180, 0.5, 0.55, "lowpass"); noiseHit(0.15, 2500, 0.5, 0.18, "highpass"); },
+    warn() { tone(880, 0.08, "square", 0.05); tone(880, 0.08, "square", 0.05, 0.12); },
+    screech() { tone(2200, 0.35, "sawtooth", 0.05, 0, sfxBus, 0.6); },
+    over() { [0, -3, -7, -12].forEach((s, i) => tone(392 * Math.pow(2, s / 12), 0.3, "triangle", 0.15, i * 0.16)); },
+    click() { tone(1200, 0.04, "square", 0.04); },
+    wind(level) { if (ac) windGain.gain.setTargetAtTime(level * 0.12, ac.currentTime, 0.2); },
+    // gentle generative pentatonic melody
+    music(intensity) {
+      if (!ac || !musicOn) return;
+      while (nextNote < ac.currentTime + 0.25) {
+        const beat = 0.32;
+        if (musicStep % 8 === 0) tone(130.8 * Math.pow(2, choice([0, 5, 7, -3]) / 12), 2.4, "sine", 0.09, nextNote - ac.currentTime, musicBus);
+        if (Math.random() < 0.55 + intensity * 0.3) {
+          const n = SCALE[(Math.abs(Math.round(Math.sin(musicStep * 0.7) * 4 + Math.random() * 3))) % SCALE.length];
+          tone(523.25 * Math.pow(2, n / 12), 0.5, "triangle", 0.05, nextNote - ac.currentTime, musicBus);
+        }
+        nextNote += beat; musicStep++;
+      }
+    },
+    setSfx(on) { sfxOn = on; store.set("sfx", on); if (ac) sfxBus.gain.value = on ? 1 : 0; },
+    setMusic(on) { musicOn = on; store.set("music", on); if (ac) { musicBus.gain.value = on ? 0.5 : 0; nextNote = ac.currentTime + 0.1; } },
+    get sfxOn() { return sfxOn; }, get musicOn() { return musicOn; },
+  };
+})();
+
+// ========================================================================
+//  Input: one "hold" action from keyboard, mouse and touch
+// ========================================================================
+const input = { keys: new Set(), pointers: new Set(), get held() { return this.keys.size > 0 || this.pointers.size > 0; } };
+const HOLD_KEYS = new Set(["Space", "ArrowUp", "KeyW"]);
+
+window.addEventListener("keydown", e => {
+  if (HOLD_KEYS.has(e.code)) {
+    // let Space activate a focused toggle/menu chip normally
+    if (game.state !== "playing" && isChipFocused()) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    audio.unlock();
+    if (game.state === "playing") input.keys.add(e.code);
+    else if (game.state === "title") startGame();
+    else if (game.state === "over" && game.overTimer > 0.6) startGame();
+  } else if (e.code === "KeyP" || e.code === "Escape") {
+    if (game.state === "playing") pauseGame(); else if (game.state === "paused") resumeGame();
+  } else if (e.code === "KeyM") {
+    setSfx(!audio.sfxOn); setMusic(!audio.musicOn);
+  } else if (e.code === "Enter" && game.state === "over" && game.overTimer > 0.6 && !isButtonFocused()) {
+    startGame();
+  }
+});
+window.addEventListener("keyup", e => { input.keys.delete(e.code); });
+function isChipFocused() { const a = document.activeElement; return a && a.classList && a.classList.contains("chip"); }
+function isButtonFocused() { const a = document.activeElement; return a && a.tagName === "BUTTON"; }
+
+canvas.addEventListener("pointerdown", e => {
+  e.preventDefault(); audio.unlock();
+  if (game.state === "playing") { input.pointers.add(e.pointerId); canvas.setPointerCapture?.(e.pointerId); }
+});
+const release = e => input.pointers.delete(e.pointerId);
+canvas.addEventListener("pointerup", release);
+canvas.addEventListener("pointercancel", release);
+canvas.addEventListener("lostpointercapture", release);
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+window.addEventListener("blur", () => { input.keys.clear(); input.pointers.clear(); if (game.state === "playing") pauseGame(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && game.state === "playing") pauseGame(); });
+
+// ========================================================================
+//  UI wiring
+// ========================================================================
+const $ = id => document.getElementById(id);
+const ui = { loading: $("loading"), title: $("title"), pause: $("pause"), over: $("over"), pauseBtn: $("pauseBtn") };
+function show(name) {
+  for (const k of ["loading", "title", "pause", "over"]) ui[k].hidden = k !== name;
+  ui.pauseBtn.hidden = name !== null;
+  const focusBtn = { title: "playBtn", pause: "resumeBtn", over: "retryBtn" }[name];
+  if (focusBtn) setTimeout(() => $(focusBtn).focus({ preventScroll: true }), 50);
+}
+function announce(msg) { $("live").textContent = msg; }
+function setSfx(on) { audio.setSfx(on); for (const id of ["sfxToggle", "sfxToggle2"]) $(id).setAttribute("aria-pressed", on); }
+function setMusic(on) { audio.setMusic(on); for (const id of ["musicToggle", "musicToggle2"]) $(id).setAttribute("aria-pressed", on); }
+setSfx(audio.sfxOn); setMusic(audio.musicOn);
+
+const onClick = (id, fn) => $(id).addEventListener("click", e => { audio.unlock(); audio.click(); fn(e); e.currentTarget.blur(); });
+onClick("playBtn", startGame);
+onClick("retryBtn", startGame);
+onClick("resumeBtn", resumeGame);
+onClick("pauseBtn", pauseGame);
+onClick("quitBtn", toTitle);
+onClick("menuBtn", toTitle);
+for (const id of ["sfxToggle", "sfxToggle2"]) onClick(id, () => setSfx(!audio.sfxOn));
+for (const id of ["musicToggle", "musicToggle2"]) onClick(id, () => setMusic(!audio.musicOn));
+// keep button presses from also triggering a flap
+for (const b of document.querySelectorAll("button")) b.addEventListener("pointerdown", e => e.stopPropagation());
+
+// ========================================================================
+//  Game state
+// ========================================================================
+const game = {
+  state: "loading", time: 0, overTimer: 0,
+  cam: 0, speed: 0, dist: 0, bonus: 0, berries: 0, combo: 0, comboTimer: 0,
+  lives: LIVES, shield: 0, invuln: 0, shake: 0, flash: 0,
+  bird: null, obstacles: [], pickups: [], particles: [], popups: [], warnings: [],
+  nextSpawn: 0, nextPickup: 0, sinceFeather: 0, dying: 0,
+};
+
+function newBird() {
+  return { x: 0, y: H * 0.42, vy: 0, stamina: PHYS.staminaMax, locked: false,
+           anim: GLIDE_FRAME, flapClock: 0, lastFrame: 0, rot: 0, holding: false };
+}
+
+function resetRun() {
+  Object.assign(game, {
+    time: 0, cam: 0, speed: 300, dist: 0, bonus: 0, berries: 0, combo: 0, comboTimer: 0,
+    lives: LIVES, shield: 0, invuln: 1.2, shake: 0, flash: 0, dying: 0,
+    obstacles: [], pickups: [], particles: [], popups: [], warnings: [],
+    nextSpawn: 900, nextPickup: 500, sinceFeather: 0, lastSafe: [60, groundY() - 60], lastGap: 900,
+  });
+  game.bird = newBird();
+}
+
+function startGame() {
+  audio.unlock();
+  resetRun();
+  input.keys.clear(); input.pointers.clear();
+  game.state = "playing";
+  show(null);
+  announce("Flight started. Hold to climb.");
+}
+function pauseGame() { if (game.state !== "playing") return; game.state = "paused"; input.keys.clear(); input.pointers.clear(); audio.wind(0); show("pause"); }
+function resumeGame() { if (game.state !== "paused") return; game.state = "playing"; show(null); last = performance.now(); }
+function toTitle() { game.state = "title"; resetRun(); game.speed = 220; show("title"); updateTitleBest(); audio.wind(0); }
+function updateTitleBest() { const b = store.get("best"); $("titleBest").textContent = b ? `Best score: ${b}` : ""; }
+
+function score() { return Math.floor(game.dist / 10) + game.bonus; }
+
+function gameOver() {
+  game.state = "over"; game.overTimer = 0;
+  const s = score(), prev = store.get("best");
+  const isBest = s > prev;
+  if (isBest) store.set("best", s);
+  $("sScore").textContent = s;
+  $("sBest").textContent = Math.max(s, prev);
+  $("sDist").textContent = Math.floor(game.dist / 10) + " m";
+  $("sBerries").textContent = game.berries;
+  $("newBest").hidden = !isBest;
+  $("overHead").textContent = choice(["Grounded!", "Ruffled feathers!", "Out of the sky!"]);
+  show("over");
+  audio.wind(0);
+  announce(`Game over. Score ${s}.${isBest ? " New best!" : ""}`);
+}
+
+// ========================================================================
+//  World generation
+// ========================================================================
+const groundY = () => H - GROUND_H;
+
+function difficulty() { return clamp(game.dist / 60000, 0, 1); } // 0..1 over ~6 km
+
+function spawn() {
+  const d = difficulty();
+  const x = game.cam + W + 120;
+  const r = Math.random();
+  const weights = [
+    ["tree", 1.0], ["branch", 0.5 + d * 0.4], ["hawk", 0.25 + d * 0.9],
+    ["storm", d > 0.08 ? 0.25 + d * 0.5 : 0], ["forest", d > 0.15 ? 0.25 + d * 0.3 : 0],
+  ];
+  const total = weights.reduce((s, w) => s + w[1], 0);
+  let pick = r * total, kind = "tree";
+  for (const [k, w] of weights) { if ((pick -= w) <= 0) { kind = k; break; } }
+
+  const reach = reachable(game.lastSafe, game.lastGap);
+  if (kind === "tree") game.lastSafe = addTree(x, rand(0.32, 0.56 + d * 0.1), reach);
+  else if (kind === "forest") {
+    const first = addTree(x, rand(0.3, 0.5), reach);
+    const g2 = rand(240, 320);
+    game.lastSafe = addTree(x + g2, rand(0.4, 0.62), reachable(first, g2));
+    game.nextSpawn = g2;   // the gap below is measured from the second tree
+  }
+  else if (kind === "branch") game.lastSafe = addBranch(x, rand(0.25, 0.42 + d * 0.1), reach);
+  else if (kind === "hawk") { addHawk(x + 300, 1 + (d > 0.5 && Math.random() < 0.35 ? 1 : 0)); game.lastSafe = [60, groundY() - 60]; }
+  else if (kind === "storm") game.lastSafe = addStorm(x + 100, reach);
+
+  const gap = lerp(700, 430, d) + rand(-60, 140);
+  game.nextSpawn = (kind === "forest" ? game.nextSpawn : 0) + gap;
+  game.lastGap = gap;
+}
+
+// Fairness: given the band of heights the bird can safely be in at the last
+// obstacle, which band can it reach by the next one, `gap` pixels later?
+// Climb and glide-descent rates are deliberately conservative.
+function reachable(safe, gap) {
+  const T = Math.max(0, gap / Math.max(game.speed, 300) - 0.35);
+  return [Math.max(40, safe[0] - 430 * T), Math.min(groundY() - 50, safe[1] + PHYS.glideFall * 0.85 * T)];
+}
+
+function addTree(x, frac, reach) {
+  const h = (groundY()) * frac;
+  let top = groundY() - h;
+  const blobs = [];
+  const r0 = rand(62, 82);
+  const n = 6 + ((Math.random() * 3) | 0);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    blobs.push({ dx: Math.cos(a) * r0 * 0.75 + rand(-10, 10), dy: Math.sin(a) * r0 * 0.5 + rand(-8, 8) - 10, r: r0 * rand(0.5, 0.75) });
+  }
+  blobs.push({ dx: 0, dy: -12, r: r0 * 0.8 });
+  // keep at least ~70 px of flyable sky above the canopy that the bird can reach in time
+  let canopyTop = Math.min(...blobs.map(b => top + b.dy - b.r));
+  const need = Math.max(70, reach[0]) + 110;
+  if (canopyTop < need) { top += need - canopyTop; canopyTop = need; }
+  game.obstacles.push({ type: "tree", x, top, trunkW: rand(22, 30), blobs, hue: rand(-12, 12), seed: Math.random() * 100 });
+  return [40, canopyTop - 40];
+}
+
+function addBranch(x, frac, reach) {
+  const len = Math.max(90, Math.min(groundY() * frac, reach[1] - 150));
+  const leaves = [];
+  for (let i = 0; i < 14; i++) leaves.push({ t: rand(0.15, 1), side: Math.random() < 0.5 ? -1 : 1, s: rand(0.7, 1.2), a: rand(-0.6, 0.6) });
+  game.obstacles.push({ type: "branch", x, len, w: rand(16, 24), sway: rand(0, 6), leaves });
+  return [len + 60, groundY() - 50];
+}
+
+function addHawk(x, count) {
+  for (let i = 0; i < count; i++) {
+    const y = clamp(game.bird.y + rand(-160, 160) + i * 150 * (Math.random() < 0.5 ? -1 : 1), 90, groundY() - 120);
+    const h = { type: "hawk", x: x + i * 220, y, vy: 0, speed: rand(200, 300) + difficulty() * 160,
+                phase: Math.random() * 6, clock: Math.random(), warned: false, screeched: false, passed: false };
+    game.obstacles.push(h);
+    game.warnings.push({ hawk: h, t: 0 });
+  }
+}
+
+function addStorm(x, reach) {
+  // lightning reaches down a telegraphed distance and stops mid-air: fly under it
+  const y = rand(70, 150);
+  const boltEnd = Math.min(y + rand(200, 320), groundY() - 200, reach[1] - 140);
+  game.obstacles.push({ type: "storm", x, y, w: rand(240, 320), state: "idle", boltEnd: Math.max(y + 120, boltEnd),
+                        timer: rand(0.4, 1.4), boltX: 0, bolt: [], seed: Math.random() * 10 });
+  return [Math.max(y + 120, boltEnd) + 60, groundY() - 50];
+}
+
+function spawnPickups() {
+  const x = game.cam + W + 60;
+  game.sinceFeather += 1;
+  if (game.sinceFeather > 9 && Math.random() < 0.25 && !game.shield) {
+    game.pickups.push({ type: "feather", x, y: rand(140, groundY() - 140), t: 0 });
+    game.sinceFeather = 0;
+  } else {
+    // a small arc of berries, avoiding obstacles' columns where possible
+    const n = 3 + ((Math.random() * 3) | 0);
+    const y0 = rand(140, groundY() - 160), amp = rand(-90, 90);
+    for (let i = 0; i < n; i++) {
+      const t = n > 1 ? i / (n - 1) : 0;
+      const px = x + i * 70, py = y0 + Math.sin(t * Math.PI) * amp;
+      if (!pointBlocked(px, py)) game.pickups.push({ type: "berry", x: px, y: py, t: Math.random() * 6 });
+    }
+  }
+  game.nextPickup = rand(520, 900);
+}
+
+function pointBlocked(px, py) {
+  for (const o of game.obstacles) {
+    if (o.type === "tree" && Math.abs(px - o.x) < 120 && py > o.top - 90) return true;
+    if (o.type === "branch" && Math.abs(px - o.x) < 70 && py < o.len + 50) return true;
+  }
+  return false;
+}
+
+// ========================================================================
+//  Collision helpers (bird body is an ellipse)
+// ========================================================================
+function birdEllipse() {
+  const b = game.bird, [x0, y0, x1, y1] = SPRITE.bird.body;
+  return { cx: b.x, cy: b.y, rx: (x1 - x0) * BIRD_SIZE * 0.42, ry: (y1 - y0) * BIRD_SIZE * 0.4 };
+}
+function ellipseCircle(e, cx, cy, r) {
+  const k = e.rx / e.ry;
+  const dx = cx - e.cx, dy = (cy - e.cy) * k;
+  const rr = e.rx + r * Math.min(1, k);
+  return dx * dx + dy * dy < rr * rr;
+}
+function ellipseRect(e, x, y, w, h) {
+  const nx = clamp(e.cx, x, x + w), ny = clamp(e.cy, y, y + h);
+  const dx = (nx - e.cx) / e.rx, dy = (ny - e.cy) / e.ry;
+  return dx * dx + dy * dy < 1;
+}
+
+// ========================================================================
+//  Update
+// ========================================================================
+function update(dt) {
+  game.time += dt;
+  if (game.state === "over") { game.overTimer += dt; }
+  const playing = game.state === "playing";
+
+  // scroll speed: title/over screens keep a gentle drift
+  if (playing && !game.dying) game.speed = lerp(300, 560, difficulty()) ;
+  else if (game.state === "over" || game.dying) game.speed = Math.max(0, game.speed - 400 * dt);
+  game.cam += game.speed * dt;
+  if (playing && !game.dying) game.dist += game.speed * dt;
+
+  const b = game.bird;
+  b.x = W * 0.24;
+
+  if (game.state === "title") {
+    // autopilot: gentle sine flight
+    const target = H * 0.42 + Math.sin(game.time * 0.9) * 90;
+    b.holding = b.y > target;
+    birdPhysics(b, dt, false);
+  } else if (playing) {
+    if (game.dying) {
+      game.dying += dt;
+      b.holding = false;
+      b.vy += PHYS.gravity * dt;
+      b.y += b.vy * dt;
+      b.rot += 6 * dt;
+      if (b.y > groundY() - 10) { b.y = groundY() - 10; b.vy *= -0.3; }
+      if (game.dying > 1.3) gameOver();
+    } else {
+      b.holding = input.held;
+      birdPhysics(b, dt, true);
+      game.invuln = Math.max(0, game.invuln - dt);
+      game.shield = Math.max(0, game.shield - dt);
+      game.comboTimer -= dt;
+      if (game.comboTimer <= 0) game.combo = 0;
+      audio.wind(0.3 + 0.7 * (game.speed - 300) / 260);
+    }
+  }
+
+  // spawning (world-space, by distance travelled)
+  if (playing && !game.dying) {
+    game.nextSpawn -= game.speed * dt;
+    if (game.nextSpawn <= 0) spawn();
+    game.nextPickup -= game.speed * dt;
+    if (game.nextPickup <= 0) spawnPickups();
+  }
+
+  updateObstacles(dt, playing && !game.dying);
+  updatePickups(dt, playing && !game.dying);
+  updateParticles(dt);
+
+  game.shake = Math.max(0, game.shake - dt * 2.5);
+  game.flash = Math.max(0, game.flash - dt * 3);
+}
+
+function birdPhysics(b, dt, live) {
+  const wantsFlap = b.holding && !b.locked;
+  // a crisp lift the moment a flap starts, so presses feel responsive
+  if (wantsFlap && !b.wasFlapping) b.vy = Math.min(b.vy, 40) - PHYS.kick;
+  b.wasFlapping = wantsFlap;
+  if (wantsFlap) {
+    b.vy -= PHYS.thrust * dt;
+    if (live) b.stamina -= PHYS.drain * dt;
+  } else if (live) {
+    b.stamina += PHYS.regen * dt;
+  }
+  b.vy += PHYS.gravity * dt;
+  // gliding: wings spread, fall rate is limited
+  const maxDown = wantsFlap ? PHYS.maxDown : PHYS.glideFall;
+  if (b.vy > maxDown) b.vy = lerp(b.vy, maxDown, Math.min(1, dt * 8));
+  b.vy = clamp(b.vy, -PHYS.maxUp, PHYS.maxDown);
+  b.y += b.vy * dt;
+  if (b.stamina <= 0) { b.stamina = 0; b.locked = true; }
+  if (b.locked && b.stamina >= PHYS.lockout) b.locked = false;
+  b.stamina = Math.min(PHYS.staminaMax, b.stamina);
+
+  // ceiling: soft bounce
+  if (b.y < 40) { b.y = 40; if (b.vy < 0) b.vy = 0; }
+
+  // animation: flap cycle while climbing, settle to glide frame otherwise
+  const F = SPRITE.frames;
+  if (wantsFlap) {
+    b.flapClock += dt / (SPRITE.flapPeriod * 0.72);
+    const fi = Math.floor(b.flapClock * F) % F;
+    if (fi < b.lastFrame && live) audio.flap();
+    b.lastFrame = fi;
+    b.anim = fi;
+  } else {
+    // finish the current beat quickly, then hold the glide pose
+    const cur = Math.floor(b.flapClock * F) % F;
+    if (cur !== GLIDE_FRAME) {
+      b.flapClock += dt / (SPRITE.flapPeriod * 0.6);
+      b.anim = Math.floor(b.flapClock * F) % F;
+    } else b.anim = GLIDE_FRAME;
+    b.lastFrame = b.anim;
+  }
+  const targetRot = clamp(Math.atan2(b.vy, Math.max(200, game.speed)) * 0.8, -0.45, 0.5);
+  b.rot = lerp(b.rot, targetRot, Math.min(1, dt * 8));
+
+  // ground
+  if (live && b.y > groundY() - 18) {
+    b.y = groundY() - 18;
+    b.vy = -520;
+    damage("ground");
+  }
+}
+
+function updateObstacles(dt, live) {
+  const e = live ? birdEllipse() : null;
+  const b = game.bird;
+  for (const o of game.obstacles) {
+    const sx = o.x - game.cam;
+    if (o.type === "tree" && live && !game.invuln) {
+      if (ellipseRect(e, sx - o.trunkW / 2, o.top, o.trunkW, groundY() - o.top)) { damage("tree"); continue; }
+      for (const bl of o.blobs) if (ellipseCircle(e, sx + bl.dx, o.top + bl.dy, bl.r * 0.82)) { damage("tree"); break; }
+    } else if (o.type === "branch") {
+      o.sway += dt;
+      if (live && !game.invuln) {
+        const ang = Math.sin(o.sway * 1.3) * 0.05;
+        const tipX = sx + Math.sin(ang) * o.len;
+        if (ellipseRect(e, Math.min(sx, tipX) - o.w / 2 - 6, -20, Math.abs(tipX - sx) + o.w + 12, o.len + 12)) damage("branch");
+      }
+    } else if (o.type === "hawk") {
+      o.clock += dt;
+      o.x -= o.speed * dt;
+      if (live && sx < W + 40 && sx > b.x + 420) {
+        // track the player a little while ahead of them
+        const dy = b.y - o.y;
+        o.vy = lerp(o.vy, clamp(dy * 1.2, -150, 150), Math.min(1, dt * 1.5));
+      } else if (sx <= b.x + 420) {
+        o.vy = lerp(o.vy, 0, Math.min(1, dt * 4));   // committed: holds its line
+        if (!o.screeched && sx < W - 40) { o.screeched = true; audio.screech(); }
+      }
+      o.y += (o.vy + Math.sin(o.clock * 3 + o.phase) * 40) * dt;
+      o.y = clamp(o.y, 50, groundY() - 60);
+      if (live && !game.invuln) {
+        const [x0, y0, x1, y1] = SPRITE.hawk.body;
+        const hcx = sx + ((x0 + x1) / 2 - 0.5) * HAWK_SIZE, hcy = o.y + ((y0 + y1) / 2 - 0.5) * HAWK_SIZE;
+        if (ellipseCircle(e, hcx, hcy, (x1 - x0) * HAWK_SIZE * 0.32)) damage("hawk");
+      }
+      if (live && !o.passed && sx < b.x - 80) { o.passed = true; addBonus(5, sx + 40, o.y - 30, "dodge +5"); }
+    } else if (o.type === "storm") {
+      o.timer -= dt;
+      if (o.state === "idle" && o.timer <= 0 && sx < W - 60 && sx > 0) { o.state = "charge"; o.timer = 0.9; o.boltX = rand(-o.w * 0.3, o.w * 0.3); }
+      else if (o.state === "charge" && o.timer <= 0) {
+        o.state = "strike"; o.timer = 0.35; o.bolt = makeBolt(o); audio.thunder(); game.flash = 0.6;
+        if (!reduceMotion) game.shake = Math.max(game.shake, 0.4);
+      } else if (o.state === "strike" && o.timer <= 0) { o.state = "idle"; o.timer = rand(1.2, 2.2); }
+      if (o.state === "strike" && live && !game.invuln) {
+        const bx = sx + o.boltX;
+        if (ellipseRect(e, bx - 22, o.y + 30, 44, o.boltEnd - o.y - 45)) damage("lightning");
+      }
+    }
+  }
+  game.obstacles = game.obstacles.filter(o => o.x - game.cam > -400);
+
+  // hawk warnings
+  for (const w of game.warnings) w.t += dt;
+  game.warnings = game.warnings.filter(w => w.hawk.x - game.cam > W - 20 && w.t < 4);
+  for (const w of game.warnings) if (!w.hawk.warned) { w.hawk.warned = true; audio.warn(); }
+}
+
+function makeBolt(o) {
+  const pts = [];
+  let x = o.boltX, y = o.y + 40;
+  while (y < o.boltEnd - 30) { pts.push([x, y]); y += rand(30, 55); x += rand(-22, 22); }
+  pts.push([o.boltX + rand(-8, 8), o.boltEnd]);
+  return pts;
+}
+
+function updatePickups(dt, live) {
+  const e = live ? birdEllipse() : null;
+  for (const p of game.pickups) {
+    p.t += dt;
+    if (!live || p.taken) continue;
+    const sx = p.x - game.cam, sy = p.y + Math.sin(p.t * 3) * 6;
+    // generous pickup radius with gentle magnet
+    const dx = sx - game.bird.x, dy = sy - game.bird.y, d = Math.hypot(dx, dy);
+    if (d < 150 && p.type === "berry") { p.x -= dx / d * 160 * dt; p.y -= dy / d * 160 * dt; }
+    if (ellipseCircle(e, sx, sy, 26)) {
+      p.taken = true;
+      if (p.type === "berry") {
+        game.combo = Math.min(game.combo + 1, 10); game.comboTimer = 2.5; game.berries++;
+        const mult = Math.min(1 + Math.floor(game.combo / 3), 5);
+        game.bird.stamina = Math.min(PHYS.staminaMax, game.bird.stamina + 22);
+        if (game.bird.locked && game.bird.stamina >= PHYS.lockout) game.bird.locked = false;
+        addBonus(10 * mult, sx, sy - 20, mult > 1 ? `+${10 * mult} x${mult}` : "+10");
+        burst(sx, sy, 10, ["#d63a6a", "#ff8fb0", "#7d1440"], 160, 0.5, 3);
+        audio.berry(game.combo);
+      } else {
+        game.shield = 9; audio.shield();
+        addBonus(25, sx, sy - 20, "shield!");
+        burst(sx, sy, 18, ["#ffe27a", "#e7a91c", "#fff"], 220, 0.7, 3);
+        announce("Shield on");
+      }
+    }
+  }
+  game.pickups = game.pickups.filter(p => !p.taken && p.x - game.cam > -80);
+}
+
+function addBonus(n, x, y, text) {
+  game.bonus += n;
+  game.popups.push({ x, y, text, t: 0 });
+}
+
+function damage(kind) {
+  const b = game.bird;
+  if (game.invuln > 0) return;
+  if (game.log) game.log.push({ kind, t: +game.time.toFixed(1), y: Math.round(b.y), near: game.obstacles.filter(o => Math.abs(o.x - game.cam - b.x) < 300).map(o => o.type + "@" + Math.round(o.x - game.cam - b.x) + (o.len ? " len" + Math.round(o.len) : "") + (o.boltEnd ? " end" + Math.round(o.boltEnd) : "")) });
+  if (game.shield > 0) {
+    game.shield = 0; game.invuln = 1.0; audio.shieldBreak();
+    burst(b.x, b.y, 20, ["#ffe27a", "#fff"], 260, 0.6, 3);
+    announce("Shield lost");
+    return;
+  }
+  game.lives--; game.invuln = 1.8; game.combo = 0;
+  if (!reduceMotion) game.shake = 0.7;
+  audio.hit();
+  burst(b.x, b.y, 16, ["#111", "#2b2b30", "#8a7d70"], 260, 1.1, 6, true);
+  if (kind !== "ground") b.vy = Math.min(b.vy, 0) - 120;
+  announce(game.lives > 0 ? `Hit! ${game.lives} ${game.lives === 1 ? "life" : "lives"} left` : "Out of lives");
+  if (game.lives <= 0) { game.dying = 0.0001; audio.over(); }
+}
+
+// ========================================================================
+//  Particles
+// ========================================================================
+function burst(x, y, n, colors, spd, life, size, feather = false) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), s = rand(0.3, 1) * spd;
+    game.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life, max: life,
+                          c: choice(colors), size: rand(size * 0.6, size * 1.3), rot: rand(0, 6), vr: rand(-6, 6), feather });
+  }
+}
+function updateParticles(dt) {
+  for (const p of game.particles) {
+    p.life -= dt; p.x += p.vx * dt - (p.feather ? game.speed * 0.25 * dt : 0); p.y += p.vy * dt;
+    p.vy += (p.feather ? 160 : 500) * dt; p.vx *= p.feather ? 0.97 : 0.99; p.rot += p.vr * dt;
+    if (p.feather) { p.vy = Math.min(p.vy, 90); p.vx += Math.sin(p.life * 8) * 30 * dt; }
+  }
+  game.particles = game.particles.filter(p => p.life > 0);
+  for (const p of game.popups) { p.t += dt; p.y -= 40 * dt; }
+  game.popups = game.popups.filter(p => p.t < 1);
+}
+
+// ========================================================================
+//  Rendering
+// ========================================================================
+// Day cycle palettes: [skyTop, skyBottom, far, mid, near, ground, light]
+const PALETTES = [
+  { name: "dawn",  sky: ["#6f86c9", "#f6c39a"], far: "#8f8fb8", mid: "#6e7aa0", near: "#3b4a5e", ground: "#4d6b3a", sun: "#ffd9a0", stars: 0 },
+  { name: "day",   sky: ["#5aa6e8", "#d6ecf8"], far: "#9fbbd6", mid: "#6f9b7a", near: "#3f6b45", ground: "#5d8a3c", sun: "#fff6d6", stars: 0 },
+  { name: "dusk",  sky: ["#4b3f80", "#f08a5d"], far: "#8a6a8f", mid: "#5d4a6e", near: "#33293f", ground: "#3e4a2e", sun: "#ffb067", stars: 0.2 },
+  { name: "night", sky: ["#141c48", "#3c4a85"], far: "#323c68", mid: "#242c52", near: "#151b36", ground: "#223024", sun: "#e8ecff", stars: 1 },
+].map(p => ({ ...p, sky: p.sky.map(hexToRgb), far: hexToRgb(p.far), mid: hexToRgb(p.mid), near: hexToRgb(p.near), ground: hexToRgb(p.ground), sun: hexToRgb(p.sun) }));
+
+function palette() {
+  const cycle = 36000; // px of travel per full day
+  const t = ((game.cam / cycle) % 1) * PALETTES.length;
+  const i = Math.floor(t), f = t - i, a = PALETTES[i], b = PALETTES[(i + 1) % PALETTES.length];
+  const s = f < 0.6 ? 0 : (f - 0.6) / 0.4;            // hold, then blend
+  const e = s * s * (3 - 2 * s);
+  return {
+    sky: [mix(a.sky[0], b.sky[0], e), mix(a.sky[1], b.sky[1], e)],
+    far: mix(a.far, b.far, e), mid: mix(a.mid, b.mid, e), near: mix(a.near, b.near, e),
+    ground: mix(a.ground, b.ground, e), sun: mix(a.sun, b.sun, e), stars: lerp(a.stars, b.stars, e),
+    night: (i === 3 ? 1 - e : i === 2 ? e : 0), phase: t,
+  };
+}
+
+const STARS = Array.from({ length: 90 }, (_, i) => ({ x: hash(i * 3.1) , y: hash(i * 7.7) * 0.6, r: hash(i * 1.3) * 1.4 + 0.4, tw: hash(i) * 6 }));
+
+function drawBackground(pal) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, css(pal.sky[0])); g.addColorStop(1, css(pal.sky[1]));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  if (pal.stars > 0.01) {
+    for (const s of STARS) {
+      ctx.globalAlpha = pal.stars * (0.6 + 0.4 * Math.sin(game.time * 2 + s.tw));
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(((s.x * W * 1.3 - game.cam * 0.01) % W + W) % W, s.y * H, s.r, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // sun / moon arcs across the sky with the day phase
+  const ph = (pal.phase % 4) / 4;
+  const sx = W * (1 - ((ph * 2) % 1)) * 1.1 - W * 0.05;
+  const sy = H * 0.62 - Math.sin(((ph * 2) % 1) * Math.PI) * H * 0.45;
+  const isMoon = ph >= 0.5;
+  const rg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 140);
+  rg.addColorStop(0, css(pal.sun, isMoon ? 0.35 : 0.55)); rg.addColorStop(1, css(pal.sun, 0));
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(sx, sy, 140, 0, 7); ctx.fill();
+  ctx.fillStyle = css(pal.sun); ctx.beginPath(); ctx.arc(sx, sy, isMoon ? 26 : 38, 0, 7); ctx.fill();
+  if (isMoon) { ctx.fillStyle = css(pal.sky[0], 0.85); ctx.beginPath(); ctx.arc(sx + 11, sy - 6, 23, 0, 7); ctx.fill(); }
+
+  // distant clouds
+  drawClouds(0.06, 0.12, 0.35, pal, 1);
+  // mountain / hill layers
+  drawRidge(0.08, H * 0.58, 150, 520, pal.far, 1);
+  drawClouds(0.15, 0.3, 0.45, pal, 2);
+  drawRidge(0.2, H * 0.7, 110, 360, pal.mid, 2);
+  drawTreeLine(0.45, pal.near);
+}
+
+function drawRidge(par, base, amp, freq, color, seed) {
+  ctx.fillStyle = css(color);
+  ctx.beginPath(); ctx.moveTo(0, H);
+  const off = game.cam * par;
+  for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, base - fbm((x + off) / freq + seed * 100) * amp);
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+}
+
+function drawTreeLine(par, color) {
+  const off = game.cam * par, base = groundY() + 6, spacing = 26;
+  ctx.fillStyle = css(color);
+  ctx.beginPath(); ctx.moveTo(0, H);
+  const i0 = Math.floor(off / spacing) - 1;
+  for (let i = i0; i < i0 + W / spacing + 3; i++) {
+    const x = i * spacing - off;
+    const h = 40 + hash(i * 1.7) * 70 + fbm(i * 0.05) * 60;
+    const w = 18 + hash(i * 2.3) * 14;
+    ctx.lineTo(x - w, base - h * 0.25);
+    ctx.lineTo(x, base - h);
+    ctx.lineTo(x + w, base - h * 0.25);
+  }
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+}
+
+function drawClouds(par, yFrac, alpha, pal, seed) {
+  const off = game.cam * par, spacing = 420;
+  const i0 = Math.floor(off / spacing) - 1;
+  const light = mix(pal.sky[1], [255, 255, 255], 0.7);
+  for (let i = i0; i < i0 + W / spacing + 3; i++) {
+    if (hash(i * 9.1 + seed) < 0.35) continue;
+    const x = i * spacing - off + hash(i * 3.3 + seed) * 200;
+    const y = H * (yFrac + hash(i * 5.5 + seed) * 0.18);
+    const s = 0.7 + hash(i * 1.9 + seed) * 0.8;
+    ctx.fillStyle = css(light, alpha * (1 - pal.night * 0.6));
+    for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      ctx.ellipse(x + (k - 2) * 34 * s, y - Math.sin(k / 4 * Math.PI) * 22 * s, 46 * s, 30 * s, 0, 0, 7);
+      ctx.fill();
+    }
+  }
+}
+
+function drawGround(pal) {
+  const y = groundY();
+  const g = ctx.createLinearGradient(0, y, 0, H);
+  g.addColorStop(0, css(mix(pal.ground, [255, 255, 255], 0.08))); g.addColorStop(1, css(mix(pal.ground, [0, 0, 0], 0.35)));
+  ctx.fillStyle = g; ctx.fillRect(0, y, W, H - y);
+  // grass tufts
+  ctx.strokeStyle = css(mix(pal.ground, [0, 0, 0], 0.25)); ctx.lineWidth = 2;
+  const off = game.cam % 24;
+  ctx.beginPath();
+  for (let x = -off; x < W + 24; x += 24) {
+    const k = Math.floor((x + game.cam) / 24);
+    const h = 6 + hash(k) * 9;
+    ctx.moveTo(x, y + 2); ctx.lineTo(x - 3, y - h);
+    ctx.moveTo(x + 5, y + 2); ctx.lineTo(x + 8, y - h * 0.7);
+  }
+  ctx.stroke();
+  ctx.fillStyle = css(mix(pal.ground, [0, 0, 0], 0.15));
+  for (let x = -((game.cam * 1) % 90); x < W; x += 90) ctx.fillRect(x, y + 22, 40, 3);
+}
+
+function drawTree(o, pal) {
+  const sx = o.x - game.cam;
+  if (sx < -200 || sx > W + 200) return;
+  const shade = mix(pal.near, [20, 30, 20], 0.4);
+  // trunk
+  ctx.fillStyle = css(mix([74, 52, 34], shade, 0.35));
+  ctx.beginPath();
+  ctx.moveTo(sx - o.trunkW / 2 - 6, groundY() + 2);
+  ctx.lineTo(sx - o.trunkW / 2, o.top + 10);
+  ctx.lineTo(sx + o.trunkW / 2, o.top + 10);
+  ctx.lineTo(sx + o.trunkW / 2 + 6, groundY() + 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.fillRect(sx + o.trunkW * 0.1, o.top + 10, o.trunkW * 0.4, groundY() - o.top - 8);
+  // canopy: dark back layer, lit front layer
+  const leafDark = mix([38, 78, 42], shade, 0.45), leafLight = mix([92, 150, 70], pal.sun, 0.15);
+  for (const [col, dx, dy, k] of [[leafDark, 4, 6, 1.0], [mix(leafDark, leafLight, 0.5), 0, 0, 0.9], [leafLight, -6, -8, 0.55]]) {
+    ctx.fillStyle = css(mix(col, pal.near, pal.night * 0.5));
+    for (const b of o.blobs) { ctx.beginPath(); ctx.arc(sx + b.dx + dx, o.top + b.dy + dy, b.r * k, 0, 7); ctx.fill(); }
+  }
+}
+
+function drawBranch(o, pal) {
+  const sx = o.x - game.cam;
+  if (sx < -200 || sx > W + 200) return;
+  const ang = Math.sin(o.sway * 1.3) * 0.05;
+  ctx.save(); ctx.translate(sx, -10); ctx.rotate(ang);
+  ctx.fillStyle = css(mix([70, 50, 32], pal.near, 0.3));
+  ctx.beginPath(); ctx.moveTo(-o.w, 0); ctx.quadraticCurveTo(-o.w * 0.4, o.len * 0.6, -3, o.len + 10);
+  ctx.lineTo(3, o.len + 10); ctx.quadraticCurveTo(o.w * 0.4, o.len * 0.6, o.w, 0); ctx.fill();
+  for (const l of o.leaves) {
+    ctx.save(); ctx.translate(0, l.t * o.len); ctx.rotate(l.side * (0.9 + l.a));
+    ctx.fillStyle = css(mix(l.side > 0 ? [70, 130, 60] : [45, 95, 45], pal.near, 0.25 + pal.night * 0.4));
+    ctx.beginPath(); ctx.ellipse(0, 18 * l.s, 9 * l.s, 20 * l.s, 0, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawStorm(o, pal) {
+  const sx = o.x - game.cam;
+  if (sx < -400 || sx > W + 400) return;
+  const charging = o.state === "charge", striking = o.state === "strike";
+  const dark = charging ? 0.5 + 0.5 * Math.abs(Math.sin(game.time * 30)) : 0;
+  // rain
+  ctx.strokeStyle = "rgba(170,190,220,0.35)"; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < 26; i++) {
+    const rx = sx - o.w / 2 + hash(i + o.seed) * o.w;
+    const ry = o.y + 30 + ((game.time * 600 + hash(i * 3 + o.seed) * 400) % 260);
+    ctx.moveTo(rx, ry); ctx.lineTo(rx - 6, ry + 16);
+  }
+  ctx.stroke();
+  // telegraph: glow on the ground where the bolt will land
+  if (charging) {
+    const gx = sx + o.boltX;
+    ctx.strokeStyle = `rgba(255,240,150,${0.35 + 0.4 * dark})`; ctx.setLineDash([10, 10]); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(gx, o.y + 40); ctx.lineTo(gx, o.boltEnd); ctx.stroke(); ctx.setLineDash([]);
+    const sg = ctx.createRadialGradient(gx, o.boltEnd, 0, gx, o.boltEnd, 34);
+    sg.addColorStop(0, `rgba(255,245,170,${0.5 + 0.4 * dark})`); sg.addColorStop(1, "rgba(255,245,170,0)");
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(gx, o.boltEnd, 34, 0, 7); ctx.fill();
+  }
+  if (striking) {
+    const pts = o.bolt;
+    for (const [w, c] of [[14, "rgba(180,200,255,0.35)"], [6, "rgba(230,240,255,0.9)"], [2.5, "#fff"]]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = "round"; ctx.beginPath();
+      pts.forEach(([x, y], i) => i ? ctx.lineTo(sx + x, y) : ctx.moveTo(sx + x, y)); ctx.stroke();
+    }
+    const [ex, ey] = pts[pts.length - 1];
+    const eg = ctx.createRadialGradient(sx + ex, ey, 0, sx + ex, ey, 40);
+    eg.addColorStop(0, "rgba(255,255,255,0.95)"); eg.addColorStop(1, "rgba(180,200,255,0)");
+    ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(sx + ex, ey, 40, 0, 7); ctx.fill();
+  }
+  // cloud body
+  const base = mix([70, 76, 92], [30, 32, 44], dark);
+  const top = mix([120, 126, 145], [60, 62, 80], dark);
+  for (let k = 0; k < 7; k++) {
+    const t = k / 6, cx = sx - o.w / 2 + t * o.w, cy = o.y + Math.sin(t * Math.PI + o.seed) * 8 - Math.sin(t * Math.PI) * 26;
+    const r = 46 + Math.sin(t * Math.PI) * 30;
+    const g = ctx.createRadialGradient(cx, cy - r * 0.4, r * 0.2, cx, cy, r);
+    g.addColorStop(0, css(striking ? [150, 160, 200] : top)); g.addColorStop(1, css(striking ? [80, 86, 110] : base));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  }
+}
+
+function drawSprite(img, frame, x, y, size, rot, bodyBox) {
+  const c = SPRITE.cell, col = frame % SPRITE.cols, row = (frame / SPRITE.cols) | 0;
+  const [x0, y0, x1, y1] = bodyBox;
+  const ox = ((x0 + x1) / 2) * size, oy = ((y0 + y1) / 2) * size; // body centre inside the cell
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.drawImage(img, col * c, row * c, c, c, -ox, -oy, size, size);
+  ctx.restore();
+}
+
+function drawHawk(o) {
+  const sx = o.x - game.cam;
+  if (sx < -HAWK_SIZE || sx > W + HAWK_SIZE) return;
+  const frame = Math.floor((o.clock / SPRITE.flapPeriod) * SPRITE.frames) % SPRITE.frames;
+  const c = SPRITE.cell, col = frame % 4, row = (frame / 4) | 0;
+  ctx.save(); ctx.translate(sx, o.y); ctx.rotate(-o.vy * 0.0015);
+  const glow = game.pal ? game.pal.night : 0;
+  if (glow > 0.05) { ctx.shadowColor = `rgba(255,200,170,${0.6 * glow})`; ctx.shadowBlur = 12; }
+  ctx.drawImage(images.hawk, col * c, row * c, c, c, -HAWK_SIZE / 2, -HAWK_SIZE / 2, HAWK_SIZE, HAWK_SIZE);
+  ctx.restore();
+}
+
+function drawPickups() {
+  for (const p of game.pickups) {
+    const sx = p.x - game.cam, sy = p.y + Math.sin(p.t * 3) * 6;
+    if (sx < -60 || sx > W + 60) continue;
+    if (p.type === "berry") {
+      ctx.fillStyle = "rgba(255,120,170,0.18)"; ctx.beginPath(); ctx.arc(sx, sy, 30, 0, 7); ctx.fill();
+      ctx.drawImage(images.berries, sx - 28, sy - 28, 56, 56);
+    } else {
+      const pulse = 1 + Math.sin(p.t * 5) * 0.08;
+      const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, 50 * pulse);
+      g.addColorStop(0, "rgba(255,230,120,0.7)"); g.addColorStop(1, "rgba(255,230,120,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, 50 * pulse, 0, 7); ctx.fill();
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.sin(p.t * 2) * 0.25);
+      ctx.drawImage(images.feather, -30, -30, 60, 60); ctx.restore();
+    }
+  }
+}
+
+function drawBird() {
+  const b = game.bird;
+  if (game.state === "playing" && game.invuln > 0 && !game.dying && Math.floor(game.invuln * 12) % 2 === 0) ctx.globalAlpha = 0.35;
+  // shadow on the ground
+  const gy = groundY(), dist = gy - b.y;
+  ctx.fillStyle = `rgba(0,0,0,${clamp(0.25 - dist / 2400, 0.04, 0.25)})`;
+  ctx.beginPath(); ctx.ellipse(b.x + 10, gy + 6, 50 - dist * 0.04, 8, 0, 0, 7); ctx.fill();
+  // moonlit rim so the black bird stays readable at dusk and night
+  const glow = game.pal ? game.pal.night : 0;
+  if (glow > 0.05) { ctx.shadowColor = `rgba(210,225,255,${0.75 * glow})`; ctx.shadowBlur = 14; }
+  drawSprite(images.bird, b.anim, b.x, b.y, BIRD_SIZE, b.rot, SPRITE.bird.body);
+  ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
+  ctx.globalAlpha = 1;
+  if (game.shield > 0) {
+    const fade = game.shield < 2 ? (Math.floor(game.shield * 8) % 2 ? 0.3 : 0.9) : 0.9;
+    const r = 58 + Math.sin(game.time * 6) * 3;
+    const g = ctx.createRadialGradient(b.x, b.y, r * 0.6, b.x, b.y, r);
+    g.addColorStop(0, "rgba(255,226,122,0)"); g.addColorStop(1, `rgba(255,226,122,${0.45 * fade})`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255,240,180,${0.8 * fade})`; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+function drawParticles() {
+  for (const p of game.particles) {
+    ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+    ctx.fillStyle = p.c;
+    if (p.feather) {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.beginPath(); ctx.ellipse(0, 0, p.size * 2.2, p.size * 0.7, 0, 0, 7); ctx.fill(); ctx.restore();
+    } else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 7); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "center"; ctx.font = "700 20px system-ui, sans-serif";
+  for (const p of game.popups) {
+    ctx.globalAlpha = 1 - p.t;
+    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillText(p.text, p.x + 1.5, p.y + 1.5);
+    ctx.fillStyle = "#fff6d6"; ctx.fillText(p.text, p.x, p.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawWarnings() {
+  for (const w of game.warnings) {
+    const y = clamp(w.hawk.y, 40, groundY() - 40), x = W - 34;
+    const a = 0.6 + 0.4 * Math.sin(game.time * 18);
+    ctx.fillStyle = `rgba(255,80,80,${a})`;
+    ctx.beginPath(); ctx.moveTo(x + 18, y); ctx.lineTo(x - 8, y - 18); ctx.lineTo(x - 8, y + 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "800 18px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText("!", x, y + 6);
+  }
+}
+
+const W_LOGICAL = () => W;
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+
+function drawHUD() {
+  const b = game.bird;
+  const hs = clamp(0.72 / scale, 1, 1.6);   // keep the HUD legible on small screens
+  ctx.save(); ctx.scale(hs, hs);
+  const W = W_LOGICAL() / hs;
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  // score
+  ctx.font = "800 40px system-ui, sans-serif";
+  ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillText(score(), 25, 59);
+  ctx.fillStyle = "#fff"; ctx.fillText(score(), 23, 57);
+  ctx.font = "600 14px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.fillText(`${Math.floor(game.dist / 10)} m  ·  best ${store.get("best")}`, 24, 80);
+
+  // lives (small birds)
+  for (let i = 0; i < LIVES; i++) {
+    ctx.globalAlpha = i < game.lives ? 1 : 0.25;
+    drawSprite(images.bird, 0, 46 + i * 46, 118, 70, 0, SPRITE.bird.body);
+  }
+  ctx.globalAlpha = 1;
+
+  // stamina bar
+  const bw = 220, bh = 14, bx = 24, by = 150;
+  ctx.fillStyle = "rgba(0,0,0,0.35)"; roundRect(bx - 3, by - 3, bw + 6, bh + 6, 10); ctx.fill();
+  const frac = b.stamina / PHYS.staminaMax;
+  const col = b.locked ? "#ff5c5c" : frac < 0.3 ? "#ffb21a" : "#7ee081";
+  ctx.fillStyle = col; roundRect(bx, by, Math.max(bh, bw * frac), bh, 7); ctx.fill();
+  ctx.font = "700 11px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.fillText(b.locked ? "TIRED: GLIDE TO REST" : "STAMINA", bx + 6, by + 11);
+
+  // combo
+  if (game.combo > 1) {
+    const mult = Math.min(1 + Math.floor(game.combo / 3), 5);
+    ctx.font = "800 22px system-ui, sans-serif"; ctx.fillStyle = "#ff8fb0";
+    ctx.fillText(`berry chain ${game.combo}  ·  x${mult}`, 24, 196);
+    ctx.fillStyle = "rgba(255,143,176,0.6)"; ctx.fillRect(24, 204, 160 * clamp(game.comboTimer / 2.5, 0, 1), 4);
+  }
+
+  // shield timer
+  if (game.shield > 0) {
+    ctx.drawImage(images.feather, 24, 214, 30, 30);
+    ctx.font = "700 16px system-ui, sans-serif"; ctx.fillStyle = "#ffe27a";
+    ctx.fillText(`shield ${game.shield.toFixed(1)}s`, 58, 236);
+  }
+
+  // first-seconds hint
+  if (game.time < 4 && game.state === "playing") {
+    ctx.globalAlpha = clamp(4 - game.time, 0, 1);
+    ctx.textAlign = "center"; ctx.font = "700 24px system-ui, sans-serif";
+    ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.fillText("Hold to climb · let go to glide", W / 2 + 2, H * 0.2 + 2);
+    ctx.fillStyle = "#fff"; ctx.fillText("Hold to climb · let go to glide", W / 2, H * 0.2);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#05070f"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const k = dpr * scale;
+  let shx = 0, shy = 0;
+  if (game.shake > 0) { shx = rand(-1, 1) * game.shake * 14; shy = rand(-1, 1) * game.shake * 14; }
+  ctx.setTransform(k, 0, 0, k, offX * dpr + shx * k, offY * dpr + shy * k);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+
+  const pal = palette(); game.pal = pal;
+  drawBackground(pal);
+  for (const o of game.obstacles) if (o.type === "storm") drawStorm(o, pal);
+  for (const o of game.obstacles) if (o.type === "tree") drawTree(o, pal);
+  drawGround(pal);
+  for (const o of game.obstacles) if (o.type === "branch") drawBranch(o, pal);
+  drawPickups();
+  if (images.bird) drawBird();
+  for (const o of game.obstacles) if (o.type === "hawk") drawHawk(o);
+  drawParticles();
+  drawWarnings();
+
+  // night vignette & lightning flash
+  if (pal.night > 0) {
+    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H);
+    v.addColorStop(0, "rgba(0,0,20,0)"); v.addColorStop(1, `rgba(0,0,20,${0.45 * pal.night})`);
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  }
+  if (game.flash > 0) { ctx.fillStyle = `rgba(235,240,255,${game.flash * 0.45})`; ctx.fillRect(0, 0, W, H); }
+
+  if (game.state === "playing" || game.state === "paused") drawHUD();
+  ctx.restore();
+}
+
+// ========================================================================
+//  Main loop
+// ========================================================================
+let last = performance.now(), acc = 0;
+function frame(now) {
+  let dt = (now - last) / 1000; last = now;
+  if (dt > 0.1) dt = 0.1;                // tab switches, hitches
+  if (game.state !== "paused" && game.state !== "loading") {
+    acc += dt;
+    while (acc >= STEP) { update(STEP); acc -= STEP; }
+    audio.music(difficulty());
+  }
+  render();
+  requestAnimationFrame(frame);
+}
+
+// ========================================================================
+//  Boot
+// ========================================================================
+loadImages([["bird", "assets/blackbird.png"], ["hawk", "assets/hawk.png"],
+            ["berries", "assets/berries.png"], ["feather", "assets/feather.png"]],
+           p => { $("loadBar").style.width = Math.round(p * 100) + "%"; })
+  .then(() => { toTitle(); })
+  .catch(err => { ui.loading.firstElementChild.textContent = err.message + ". Please reload."; });
+resetRun();
+requestAnimationFrame(frame);
+// test hook: ?debug exposes state, ?debug&god makes the bird invulnerable
+const qs = new URLSearchParams(location.search);
+if (qs.has("debug")) { window.__blackbird = { game, PHYS, startGame, input, W: () => W, groundY }; if (qs.has("god")) setInterval(() => { game.invuln = Math.max(game.invuln, 0.5); }, 100); }
+})();
+</script>
+</body>
+</html>
