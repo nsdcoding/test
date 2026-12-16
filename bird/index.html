@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackbird in Flight</title>
+<meta name="claude:search" content="An animated, realistic black bird with an orange beak and eye ring flying across a cloudy sky, drawn entirely with JavaScript on a canvas. Each wing is built from individual feathers that flap, fold on the upstroke and catch the light. Controls switch to a transparent checkerboard background, pause the animation and change the flap speed.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe0ee; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body.checker {
+    background-color: #fff;
+    background-image:
+      linear-gradient(45deg, #e6e6e6 25%, transparent 25%),
+      linear-gradient(-45deg, #e6e6e6 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #e6e6e6 75%),
+      linear-gradient(-45deg, transparent 75%, #e6e6e6 75%);
+    background-size: 28px 28px;
+    background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+  }
+  canvas { display: block; }
+  .ui {
+    position: fixed; left: 16px; bottom: 16px; display: flex; gap: 10px; align-items: center;
+    background: rgba(20, 22, 28, .55); color: #fff; padding: 8px 12px; border-radius: 12px;
+    backdrop-filter: blur(6px); font-size: 13px;
+  }
+  .ui button {
+    font: inherit; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  }
+  .ui button:hover { background: rgba(255,255,255,.24); }
+  .ui input { width: 110px; accent-color: #f2a516; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui">
+  <button id="bg">Background: sky</button>
+  <button id="pause">Pause</button>
+  <label>Flap speed <input id="speed" type="range" min="0.2" max="2" step="0.05" value="1"></label>
+</div>
+<script>
+(() => {
+  'use strict';
+  const cvs = document.getElementById('c');
+  const ctx = cvs.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+
+  // ---------- small helpers ----------
+  const rad = d => d * Math.PI / 180;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  // Bird-space 3D: x forward (toward the beak), y up, z toward the viewer.
+  // A three-quarter view seen slightly from below.
+  const YAW = 0.72, ELEV = 0.10;
+  const proj = p => [p[0] - p[2] * YAW, -p[1] - p[2] * ELEV];
+  const LIGHT = norm([-0.35, 0.85, 0.55]);
+
+  // ---------- feather drawing ----------
+  function smoothPath(pts) {
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+      ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+    }
+    const l = pts[pts.length - 1];
+    ctx.lineTo(l[0], l[1]);
+  }
+  function profile(t, tipRound) {
+    const rise = smooth(0, 0.14, t);
+    const tip = t > tipRound ? Math.sqrt(Math.max(0, 1 - ((t - tipRound) / (1 - tipRound)) ** 2)) : 1;
+    return rise * tip * (1 - 0.12 * t);
+  }
+  const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const shadeC = (c, s) => [c[0] * s, c[1] * s, c[2] * s];
+
+  // base: 3D point, dir/perp: unit 3D vectors in the feather plane
+  function drawFeather(base, dir, perp, L, w, f, shade) {
+    const N = 12, lead = [], trail = [];
+    const wl = w * f.lead, wt = w * f.trail;
+    for (let k = 0; k <= N; k++) {
+      const t = k / N, pf = profile(t, f.round);
+      const c = add(base, mul(dir, t * L));
+      lead.push(proj(add(c, mul(perp, -wl * pf))));
+      trail.push(proj(add(c, mul(perp, wt * pf))));
+    }
+    const B = proj(base), T = proj(add(base, mul(dir, L)));
+    const outline = lead.concat(trail.slice().reverse());
+
+    // vane
+    ctx.beginPath(); smoothPath(outline); ctx.closePath();
+    const g = ctx.createLinearGradient(B[0], B[1], T[0], T[1]);
+    g.addColorStop(0, rgb(f.base));
+    g.addColorStop(f.midAt, rgb(shadeC(f.mid, shade)));
+    g.addColorStop(1, rgb(shadeC(f.tip, shade)));
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = 0.9; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
+
+    if (f.detail) {
+      // dark centre along the shaft (feathers are darker in the middle, paler at the fringe)
+      const cl = [], ct = [];
+      for (let k = 0; k <= N; k++) {
+        const t = k / N, pf = profile(t, f.round) * (1 - 0.6 * t);
+        const c = add(base, mul(dir, t * L));
+        cl.push(proj(add(c, mul(perp, -wl * 0.45 * pf))));
+        ct.push(proj(add(c, mul(perp, wt * 0.38 * pf))));
+      }
+      ctx.beginPath(); smoothPath(cl.concat(ct.reverse())); ctx.closePath();
+      const g2 = ctx.createLinearGradient(B[0], B[1], T[0], T[1]);
+      g2.addColorStop(0, 'rgba(5,5,8,0.0)');
+      g2.addColorStop(0.25, 'rgba(5,5,8,0.55)');
+      g2.addColorStop(0.9, 'rgba(5,5,8,0.35)');
+      g2.addColorStop(1, 'rgba(5,5,8,0)');
+      ctx.fillStyle = g2; ctx.fill();
+
+      // barbs
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = rgb(shadeC(f.tip, shade * 1.15), 0.16);
+      ctx.beginPath();
+      for (let k = 2; k < 11; k++) {
+        const t = k / 12, pf = profile(t + 0.07, f.round);
+        const a = proj(add(base, mul(dir, t * L)));
+        const b = proj(add(add(base, mul(dir, (t + 0.07) * L)), mul(perp, wt * pf * 0.95)));
+        ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+      }
+      ctx.stroke();
+
+      // pale fringe on the trailing edge
+      ctx.beginPath(); smoothPath(trail.slice(3));
+      ctx.lineWidth = 1.1; ctx.strokeStyle = rgb(shadeC(f.tip, shade * 1.25), 0.35); ctx.stroke();
+
+      // rachis (quill)
+      const Q = proj(add(base, mul(dir, L * 0.93)));
+      ctx.beginPath(); ctx.moveTo(B[0], B[1]); ctx.lineTo(Q[0], Q[1]);
+      ctx.lineWidth = 1.2; ctx.strokeStyle = rgb(shadeC(f.tip, shade), 0.45); ctx.stroke();
+    }
+  }
+
+  // ---------- wing model ----------
+  // Feathers are laid out in wing-plane coordinates: u along the span, angle from the span toward the trailing edge.
+  const R = rng(7);
+  const PRIM_LEN = [150, 160, 168, 176, 182, 186, 184, 176, 158];
+  const wingFeathers = [];
+  // primaries (hand), outermost drawn first
+  for (let j = 8; j >= 0; j--) {
+    wingFeathers.push({ kind: 'prim', frame: 'hand', u: j * 5, v: 4, ang: 74 - j * 8.2, len: PRIM_LEN[j], w: 21 - j * 0.6, jit: (R() - 0.5) * 3 });
+  }
+  // secondaries + tertials (arm), outer first
+  for (let i = 9; i >= 0; i--) {
+    wingFeathers.push({ kind: 'sec', frame: 'arm', u: 6 + i * 10.5, v: 6, ang: 92 - i * 1.6, len: 108 + i * 1.5, w: 23, jit: (R() - 0.5) * 3 });
+  }
+  // primary coverts
+  for (let j = 6; j >= 0; j--) {
+    wingFeathers.push({ kind: 'cov', frame: 'hand', u: j * 4, v: -2, ang: 62 - j * 7, len: 62 - j, w: 17 });
+  }
+  // greater coverts
+  for (let i = 10; i >= 0; i--) {
+    wingFeathers.push({ kind: 'cov', frame: 'arm', u: 2 + i * 10, v: -2, ang: 88, len: 58, w: 19 });
+  }
+  // median / lesser coverts
+  for (let i = 12; i >= 0; i--) {
+    wingFeathers.push({ kind: 'les', frame: 'arm', u: 0 + i * 8.6, v: -6, ang: 84, len: 34, w: 15 });
+  }
+
+  const STYLE = {
+    near: {
+      prim: { base: [10, 10, 12], mid: [34, 33, 36], tip: [158, 148, 138], midAt: 0.42, lead: 0.28, trail: 0.72, round: 0.8, detail: true },
+      sec:  { base: [10, 10, 12], mid: [30, 30, 33], tip: [120, 113, 107], midAt: 0.45, lead: 0.42, trail: 0.58, round: 0.78, detail: true },
+      cov:  { base: [9, 9, 11], mid: [20, 20, 23], tip: [70, 68, 70], midAt: 0.5, lead: 0.45, trail: 0.55, round: 0.6, detail: false },
+      les:  { base: [8, 8, 10], mid: [16, 16, 19], tip: [42, 43, 48], midAt: 0.5, lead: 0.5, trail: 0.5, round: 0.5, detail: false },
+    },
+    far: {
+      prim: { base: [10, 11, 14], mid: [40, 44, 54], tip: [150, 163, 190], midAt: 0.4, lead: 0.28, trail: 0.72, round: 0.8, detail: true },
+      sec:  { base: [10, 11, 14], mid: [36, 40, 50], tip: [122, 134, 160], midAt: 0.45, lead: 0.42, trail: 0.58, round: 0.78, detail: true },
+      cov:  { base: [9, 9, 12], mid: [22, 24, 30], tip: [70, 78, 96], midAt: 0.5, lead: 0.45, trail: 0.55, round: 0.6, detail: false },
+      les:  { base: [8, 8, 10], mid: [18, 19, 24], tip: [44, 48, 58], midAt: 0.5, lead: 0.5, trail: 0.5, round: 0.5, detail: false },
+    },
+  };
+
+  const ARM = 98;
+  function drawWing(side, phiArm, phiHand, fold) {
+    const s = side === 'near' ? 1 : -1;
+    const shoulder = side === 'near' ? [34, 22, 20] : [52, 26, -20];
+    // the far wing sweeps back when level so it tucks behind the body instead of poking out past the head
+    const farSweep = s < 0 ? -0.75 * Math.cos(phiArm) ** 2 : 0;
+    const sweepA = 0.12 - 0.25 * fold + farSweep, sweepH = 0.05 - 0.5 * fold + farSweep * 1.3;
+    const spanA = norm([sweepA, Math.sin(phiArm), s * Math.cos(phiArm)]);
+    const spanH = norm([sweepH, Math.sin(phiHand), s * Math.cos(phiHand)]);
+    const chordOf = sp => norm(add([-1, 0, 0], mul(sp, sp[0]))); // back, kept perpendicular to span
+    const chA = chordOf(spanA), chH = chordOf(spanH);
+    const armLen = ARM * (1 - 0.28 * fold);
+    const wrist = add(shoulder, mul(spanA, armLen));
+    const shadeOf = (sp, ch) => 0.45 + 0.65 * Math.abs(dot(norm(cross(sp, ch)), LIGHT));
+    const shA = shadeOf(spanA, chA) * (s > 0 ? 1 : 0.92), shH = shadeOf(spanH, chH) * (s > 0 ? 1 : 0.92);
+    const st = STYLE[side];
+    const spread = 1 - 0.6 * fold;
+
+    for (const fe of wingFeathers) {
+      const hand = fe.frame === 'hand';
+      const sp = hand ? spanH : spanA, ch = hand ? chH : chA;
+      const origin = hand ? wrist : shoulder;
+      const u = hand ? fe.u : fe.u * (armLen / ARM);
+      let ang = fe.ang + (fe.jit || 0);
+      if (fe.kind === 'prim' || (fe.kind === 'cov' && hand)) ang = lerp(ang, 84, 1 - spread);
+      const a = rad(ang);
+      const dir = add(mul(sp, Math.cos(a)), mul(ch, Math.sin(a)));
+      const perp = add(mul(sp, -Math.sin(a)), mul(ch, Math.cos(a)));
+      const base = add(add(origin, mul(sp, u)), mul(ch, fe.v));
+      const len = fe.len * (fe.kind === 'prim' ? 1 - 0.12 * fold : 1);
+      drawFeather(base, dir, perp, len, fe.w, st[fe.kind], hand ? shH : shA);
+    }
+
+    // leading-edge (marginal coverts / patagium): a dark rounded band from shoulder to wrist
+    const p0 = proj(shoulder), p1 = proj(add(shoulder, mul(spanA, armLen * 0.5))), p2 = proj(wrist),
+          p3 = proj(add(wrist, mul(spanH, 22)));
+    ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.quadraticCurveTo(p1[0], p1[1], p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 11; ctx.strokeStyle = s > 0 ? 'rgba(13,13,16,0.9)' : 'rgba(17,19,25,0.9)'; ctx.stroke();
+    // shoulder root blob blending wing into body
+    const r0 = proj(add(shoulder, mul(chA, 14)));
+    const gr = ctx.createRadialGradient(r0[0], r0[1], 2, r0[0], r0[1], 30);
+    gr.addColorStop(0, 'rgba(12,12,15,1)'); gr.addColorStop(1, 'rgba(12,12,15,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(r0[0], r0[1], 30, 0, 7); ctx.fill();
+  }
+
+  // ---------- tail ----------
+  const TAIL_N = 12;
+  function drawTail(spreadK, droop) {
+    const a = norm([-1, -0.42 - droop, 0]);
+    const b = norm([0, -0.75, 0.66]);
+    const f = { base: [10, 10, 12], mid: [28, 28, 31], tip: [112, 106, 102], midAt: 0.5, lead: 0.46, trail: 0.54, round: 0.86, detail: true };
+    const order = [];
+    for (let i = 0; i < TAIL_N; i++) order.push(i);
+    // outer feathers first, central pair on top
+    order.sort((i, j) => Math.abs(j - (TAIL_N - 1) / 2) - Math.abs(i - (TAIL_N - 1) / 2));
+    const n = norm(cross(a, b));
+    const shade = 0.55 + 0.6 * Math.abs(dot(n, LIGHT));
+    for (const i of order) {
+      const k = i / (TAIL_N - 1) - 0.5;
+      const sAng = k * 1.15 * spreadK;
+      const dir = norm(add(mul(a, Math.cos(sAng)), mul(b, Math.sin(sAng))));
+      const perp = norm(cross(dir, n));
+      const base = add([-88, 6, 0], mul(b, k * 18));
+      const len = 150 - Math.abs(k) * 22;
+      drawFeather(base, dir, perp, len, 27, f, shade);
+    }
+    // undertail coverts over the base of the tail
+    const c = proj([-86, 2, 0]);
+    const g = ctx.createRadialGradient(c[0], c[1], 4, c[0], c[1], 42);
+    g.addColorStop(0, 'rgba(14,14,17,1)'); g.addColorStop(0.7, 'rgba(14,14,17,0.85)'); g.addColorStop(1, 'rgba(14,14,17,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(c[0], c[1], 44, 30, -0.3, 0, 7); ctx.fill();
+  }
+
+  // ---------- body, head, beak, feet (pre-rendered once; they don't deform) ----------
+  const BODY = { x0: -140, y0: -125, w: 380, h: 250, res: 3 };
+  const bodyCanvas = document.createElement('canvas');
+  function bodySilhouette(c) {
+    c.beginPath();
+    c.moveTo(-104, -8);
+    c.bezierCurveTo(-62, -40, 4, -60, 66, -54);
+    c.bezierCurveTo(100, -50, 124, -22, 117, 6);
+    c.bezierCurveTo(110, 46, 52, 70, 2, 66);
+    c.bezierCurveTo(-44, 62, -80, 42, -104, 18);
+    c.closePath();
+    c.moveTo(168, -60); c.arc(128, -60, 40, 0, Math.PI * 2);           // head
+    c.moveTo(146, -32); c.ellipse(102, -36, 46, 40, -0.25, 0, Math.PI * 2); // neck
+  }
+  function buildBody() {
+    const { x0, y0, w, h, res } = BODY;
+    bodyCanvas.width = w * res; bodyCanvas.height = h * res;
+    const c = bodyCanvas.getContext('2d');
+    c.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
+    const r = rng(42);
+
+    // far foot (behind the body)
+    drawFoot(c, 30, 46, 0.78, true);
+
+    bodySilhouette(c);
+    const g = c.createRadialGradient(40, -40, 10, 20, 0, 150);
+    g.addColorStop(0, '#2d2e34'); g.addColorStop(0.45, '#17171b'); g.addColorStop(1, '#09090b');
+    c.fillStyle = g; c.fill('nonzero');
+
+    c.save();
+    bodySilhouette(c); c.clip('nonzero');
+
+    // glossy sheen on the back and crown
+    let sh = c.createRadialGradient(30, -58, 4, 30, -58, 90);
+    sh.addColorStop(0, 'rgba(120,130,155,0.30)'); sh.addColorStop(1, 'rgba(120,130,155,0)');
+    c.fillStyle = sh; c.fillRect(-140, -125, 380, 250);
+    sh = c.createRadialGradient(118, -88, 2, 118, -88, 40);
+    sh.addColorStop(0, 'rgba(140,150,175,0.35)'); sh.addColorStop(1, 'rgba(140,150,175,0)');
+    c.fillStyle = sh; c.fillRect(-140, -125, 380, 250);
+    // shadowed belly
+    sh = c.createLinearGradient(0, 10, 0, 70);
+    sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.45)');
+    c.fillStyle = sh; c.fillRect(-140, -125, 380, 250);
+
+    // contour-feather texture: thousands of tiny scallops following the body flow
+    for (let i = 0; i < 6000; i++) {
+      const x = -110 + r() * 290, y = -105 + r() * 175;
+      if (!c.isPointInPath(x * res - x0 * res, y * res - y0 * res, 'nonzero')) continue;
+      const head = Math.hypot(x - 128, y + 60) < 42;
+      const size = head ? 1.6 + r() * 2 : 2.5 + r() * 4.5;
+      const flow = Math.PI + (r() - 0.5) * 0.6 + (y > 20 ? 0.35 : 0) + (head ? -0.2 : 0);
+      const light = r() < 0.55;
+      c.strokeStyle = light ? `rgba(150,158,175,${0.06 + r() * 0.16})` : `rgba(0,0,0,${0.25 + r() * 0.3})`;
+      c.lineWidth = 0.6 + r() * 0.7;
+      c.beginPath(); c.arc(x, y, size, flow - 1.1, flow + 1.1); c.stroke();
+    }
+    // paler scalloping on the lower belly / thighs (as on the reference)
+    for (let i = 0; i < 260; i++) {
+      const x = -60 + r() * 110, y = 22 + r() * 46;
+      const s = 2 + r() * 3.5;
+      const fade = Math.max(0, 1 - Math.hypot((x + 5) / 60, (y - 50) / 26));
+      c.strokeStyle = `rgba(185,188,196,${(0.08 + r() * 0.22) * fade})`;
+      c.lineWidth = 0.8 + r() * 0.8;
+      c.beginPath(); c.arc(x, y, s, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+    }
+    c.restore();
+
+    // rim light along the back
+    c.save();
+    c.beginPath(); c.moveTo(-100, -12); c.bezierCurveTo(-60, -42, 4, -62, 66, -56);
+    c.lineWidth = 2; c.strokeStyle = 'rgba(160,170,190,0.18)'; c.stroke();
+    c.beginPath(); c.arc(128, -60, 40, Math.PI * 1.05, Math.PI * 1.75);
+    c.lineWidth = 2; c.strokeStyle = 'rgba(170,180,200,0.22)'; c.stroke();
+    c.restore();
+
+    drawBeak(c);
+    drawEye(c);
+    drawFoot(c, 14, 50, 1, false);
+  }
+
+  function drawBeak(c) {
+    // upper mandible
+    c.beginPath();
+    c.moveTo(154, -76);
+    c.quadraticCurveTo(186, -77, 220, -63);
+    c.quadraticCurveTo(190, -60, 158, -56);
+    c.closePath();
+    let g = c.createLinearGradient(160, -78, 168, -56);
+    g.addColorStop(0, '#ffd04a'); g.addColorStop(0.5, '#f5a817'); g.addColorStop(1, '#c9720a');
+    c.fillStyle = g; c.fill();
+    c.lineWidth = 0.8; c.strokeStyle = 'rgba(120,60,5,0.6)'; c.stroke();
+    // lower mandible (slightly open)
+    c.beginPath();
+    c.moveTo(158, -55);
+    c.quadraticCurveTo(188, -58, 212, -58);
+    c.quadraticCurveTo(186, -48, 156, -44);
+    c.closePath();
+    g = c.createLinearGradient(170, -58, 170, -44);
+    g.addColorStop(0, '#f09a12'); g.addColorStop(1, '#b8630a');
+    c.fillStyle = g; c.fill(); c.stroke();
+    // gape line + culmen highlight + nostril
+    c.beginPath(); c.moveTo(156, -55.5); c.quadraticCurveTo(186, -58.5, 214, -60);
+    c.lineWidth = 1.2; c.strokeStyle = 'rgba(90,40,0,0.75)'; c.stroke();
+    c.beginPath(); c.moveTo(160, -74); c.quadraticCurveTo(188, -73.5, 214, -64);
+    c.lineWidth = 1.4; c.strokeStyle = 'rgba(255,245,200,0.7)'; c.stroke();
+    c.beginPath(); c.ellipse(172, -68, 3, 1.2, -0.1, 0, 7); c.fillStyle = 'rgba(90,45,5,0.8)'; c.fill();
+    // feathers over the base of the bill
+    c.beginPath(); c.ellipse(156, -64, 5, 13, 0.1, 0, 7); c.fillStyle = '#111114'; c.fill();
+  }
+
+  function drawEye(c) {
+    const ex = 142, ey = -68;
+    // yellow-orange eye ring
+    c.beginPath(); c.arc(ex, ey, 8.6, 0, 7); c.fillStyle = '#d9962a'; c.fill();
+    c.beginPath(); c.arc(ex, ey, 6.6, 0, 7);
+    const g = c.createRadialGradient(ex - 1, ey - 1, 1, ex, ey, 6.6);
+    g.addColorStop(0, '#8a3d10'); g.addColorStop(0.6, '#b4561a'); g.addColorStop(1, '#3a1606');
+    c.fillStyle = g; c.fill();
+    c.beginPath(); c.arc(ex + 0.4, ey, 3.4, 0, 7); c.fillStyle = '#050505'; c.fill();
+    c.beginPath(); c.arc(ex - 1.8, ey - 2.2, 1.5, 0, 7); c.fillStyle = 'rgba(255,255,255,0.9)'; c.fill();
+    c.beginPath(); c.arc(ex + 2.2, ey + 2.2, 0.7, 0, 7); c.fillStyle = 'rgba(255,255,255,0.4)'; c.fill();
+  }
+
+  function drawFoot(c, x, y, s, dim) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    const dark = dim ? '#7a3e08' : '#9a520c', light = dim ? '#b96a12' : '#ef9a22';
+    const strokes = [
+      [[0, 0], [-6, 14], [-10, 22]],           // tarsus
+      [[-10, 22], [-2, 26], [6, 22]],          // front toe 1 curled
+      [[-10, 22], [-6, 30], [2, 30]],          // front toe 2
+      [[-10, 22], [-16, 30], [-10, 34]],       // toe 3
+      [[-10, 22], [-20, 22], [-22, 28]],       // hind toe
+    ];
+    for (const [w, col] of [[6.5, dark], [4.2, light]]) {
+      c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = w; c.strokeStyle = col;
+      for (const p of strokes) { c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.quadraticCurveTo(p[1][0], p[1][1], p[2][0], p[2][1]); c.stroke(); }
+    }
+    // scutes
+    c.strokeStyle = 'rgba(120,60,5,0.6)'; c.lineWidth = 0.7;
+    for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(-2 - k * 1.8, k * 4.5); c.lineTo(-6 - k * 1.8, k * 4.5 + 1); c.stroke(); }
+    // claws
+    c.fillStyle = '#1c140c';
+    for (const [cx, cy, a] of [[6, 22, -0.6], [2, 30, 0.2], [-10, 34, 1.2], [-22, 28, 1.9]]) {
+      c.save(); c.translate(cx, cy); c.rotate(a);
+      c.beginPath(); c.moveTo(0, -1.6); c.quadraticCurveTo(5, -1, 6, 3); c.quadraticCurveTo(3, 0.5, 0, 1.6); c.fill();
+      c.restore();
+    }
+    // feathered thigh
+    c.beginPath(); c.ellipse(1, -4, 8, 7, 0.3, 0, 7); c.fillStyle = dim ? '#0b0b0d' : '#141418'; c.fill();
+    c.restore();
+  }
+
+  // ---------- sky ----------
+  const clouds = [];
+  function makeCloud(seed) {
+    const r = rng(seed), cw = 420, ch = 220, cc = document.createElement('canvas');
+    cc.width = cw; cc.height = ch;
+    const c = cc.getContext('2d');
+    for (let i = 0; i < 26; i++) {
+      const x = 110 + r() * 200, y = 130 + (r() - 0.5) * 30 - Math.sin((x - 110) / 200 * Math.PI) * 22;
+      const rr = 22 + r() * 34;
+      const g = c.createRadialGradient(x, y - rr * 0.3, rr * 0.1, x, y, rr);
+      g.addColorStop(0, 'rgba(255,255,255,0.75)'); g.addColorStop(0.6, 'rgba(248,250,255,0.4)'); g.addColorStop(1, 'rgba(240,245,252,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
+    }
+    return cc;
+  }
+  function initClouds() {
+    clouds.length = 0;
+    const r = rng(3);
+    for (let i = 0; i < 9; i++) {
+      const depth = 0.3 + r() * 0.9;
+      clouds.push({ img: makeCloud(100 + i), x: r(), y: 0.05 + r() * 0.85, depth });
+    }
+    clouds.sort((a, b) => a.depth - b.depth);
+  }
+
+  let showSky = true;
+  function drawSky(t) {
+    if (!showSky) return;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#6f9fcb'); g.addColorStop(0.55, '#a9c8e2'); g.addColorStop(1, '#e6eef3');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const sun = ctx.createRadialGradient(W * 0.18, H * 0.15, 0, W * 0.18, H * 0.15, Math.max(W, H) * 0.6);
+    sun.addColorStop(0, 'rgba(255,248,225,0.65)'); sun.addColorStop(1, 'rgba(255,248,225,0)');
+    ctx.fillStyle = sun; ctx.fillRect(0, 0, W, H);
+    for (const cl of clouds) {
+      const s = (0.6 + cl.depth) * Math.min(W, H) / 700;
+      const span = W + 420 * s;
+      let x = ((cl.x * span - t * 40 * cl.depth) % span + span) % span - 420 * s;
+      ctx.globalAlpha = 0.35 + 0.5 * cl.depth / 1.2;
+      ctx.drawImage(cl.img, x, cl.y * H - 110 * s, 420 * s, 220 * s);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- main loop ----------
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
+    cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
+  }
+
+  let speed = 1, paused = false, simT = 0, wingT = 0, last = performance.now();
+  const PERIOD = 0.62; // seconds per wingbeat at speed 1
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!paused) { simT += dt; wingT += dt * speed; }
+
+    // wingbeat phase: quick, powerful downstroke (45%), softer folded upstroke (55%)
+    const p = (wingT / PERIOD) % 1;
+    const th = p < 0.45 ? Math.PI * p / 0.45 : Math.PI + Math.PI * (p - 0.45) / 0.55;
+    const phiArm = rad(14 + 50 * Math.cos(th));                  // +64° (up) … -36° (down)
+    const phiHand = phiArm + rad(22 * Math.sin(th) + 8);           // hand lags behind the arm
+    const fold = Math.pow(Math.max(0, -Math.sin(th)), 0.9) * 0.85;  // folds on the upstroke
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    drawSky(simT);
+
+    const S = Math.min(W / 760, H / 640);
+    const cx = W * 0.5 + Math.sin(simT * 0.35) * W * 0.04 - 10 * S;
+    const cy = H * 0.56 + Math.sin(simT * 0.5) * H * 0.03 + 9 * Math.cos(th) * S;
+    const tilt = -0.2 + 0.05 * Math.sin(simT * 0.5) - 0.03 * Math.cos(th);
+
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(S, S); ctx.rotate(tilt);
+
+    drawWing('far', phiArm, phiHand, fold);
+    drawTail(0.9 + 0.12 * Math.cos(th), 0.04 * Math.sin(th));
+    ctx.drawImage(bodyCanvas, BODY.x0, BODY.y0, BODY.w, BODY.h);
+    drawWing('near', phiArm, phiHand, fold);
+
+    ctx.restore();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- UI ----------
+  const bgBtn = document.getElementById('bg');
+  bgBtn.onclick = () => {
+    showSky = !showSky;
+    document.body.classList.toggle('checker', !showSky);
+    bgBtn.textContent = 'Background: ' + (showSky ? 'sky' : 'transparent');
+  };
+  const pauseBtn = document.getElementById('pause');
+  pauseBtn.onclick = () => { paused = !paused; pauseBtn.textContent = paused ? 'Play' : 'Pause'; };
+  document.getElementById('speed').oninput = e => { speed = +e.target.value; };
+  // ?bg=transparent&t=0.1&pause for screenshots
+  const q = new URLSearchParams(location.search);
+  if (q.get('bg') === 'transparent') bgBtn.onclick();
+  if (q.has('t')) wingT = +q.get('t') * PERIOD;
+  if (q.has('pause')) pauseBtn.onclick();
+
+  window.addEventListener('resize', resize);
+  resize(); buildBody(); initClouds();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
