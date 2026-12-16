@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manim blackbird</title>
+<meta name="claude:search" content="A realistic blackbird in flight drawn entirely in code with Manim: the rendered animation of the bird being sketched and then flapping across a sky, a still in the pose of the reference photo, and the 16-frame flap-cycle sprite sheet used in browser games. Also explains the drawing techniques, such as gradient feathers, layered wings and 3D wing projection.">
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#f3efe6, #0e1117); --ink: light-dark(#16181d, #eef0f4); --muted: light-dark(#5a5f6b, #a7adba); --card: light-dark(#ffffff, #171b24); --line: light-dark(#e2ddd1, #262c38); --accent: #f29a00; }
+  :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 56px; }
+  h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.05; margin: 0 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 22px; max-width: 68ch; }
+  video, img { display: block; width: 100%; height: auto; border-radius: 14px; background: #a9cfee; }
+  .hero { box-shadow: 0 18px 50px rgba(0,0,0,.18); }
+  h2 { font-size: 22px; margin: 40px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+  figcaption { font-size: 14px; color: var(--muted); padding: 10px 4px 2px; }
+  .sheet { background: repeating-conic-gradient(light-dark(#e9e6df, #1f2430) 0 25%, light-dark(#f8f6f1, #171b24) 0 50%) 0 0 / 22px 22px; }
+  ul.how { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+  ul.how li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  ul.how b { display: block; margin-bottom: 2px; }
+  ul.how span { color: var(--muted); font-size: 15px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 28px; margin: 18px 0 0; }
+  .stats div b { display: block; font-size: 30px; line-height: 1; color: var(--accent); }
+  .stats div span { font-size: 13px; color: var(--muted); }
+  @media (max-width: 720px) { .grid, ul.how { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>A blackbird, drawn in code</h1>
+  <p class="lede">Every feather is a vector shape generated in Python with Manim: no photos, no 3D models, no image generation. The bird is sketched in outline, its plumage fills in, then it flaps across the sky and flies away.</p>
+
+  <video class="hero" src="flight.mp4" poster="portrait.png" controls autoplay muted loop playsinline aria-label="Animation of the blackbird being drawn, then flying"></video>
+  <div class="stats">
+    <div><b>~120</b><span>shapes per frame</span></div>
+    <div><b>40</b><span>feathers per wing</span></div>
+    <div><b>13</b><span>tail feathers</span></div>
+    <div><b>21 s</b><span>1080p at 60 fps</span></div>
+  </div>
+
+  <h2>The drawing</h2>
+  <div class="grid">
+    <figure><img src="portrait.png" alt="Still of the blackbird with both wings raised, tail fanned, yellow-orange beak" loading="lazy">
+      <figcaption>The reference pose: both wings raised, tail fanned, feet tucked.</figcaption></figure>
+    <figure><img class="sheet" src="sprite.png" alt="Sixteen frames of the blackbird's wing beat on a transparent background" loading="lazy">
+      <figcaption>The 16-frame flap cycle on a transparent background, used as the sprite sheet in the games.</figcaption></figure>
+  </div>
+
+  <h2>How it's drawn</h2>
+  <ul class="how">
+    <li><b>Feathers built from curves</b><span>Each feather is a closed curve, narrow at the quill and with a rounded or pointed tip, a slightly curved shaft and an asymmetric vane.</span></li>
+    <li><b>Colour gradients</b><span>Each feather fades from near-black at its base to a pale grey-brown tip, aligned to that feather's direction.</span></li>
+    <li><b>Layered like a real wing</b><span>Primaries, secondaries and two rows of coverts are drawn back to front, with a dark leading edge on top.</span></li>
+    <li><b>Wings modelled in 3D</b><span>Each wing rotates around the body's axis and is projected with perspective, so it shortens naturally as it swings towards you.</span></li>
+    <li><b>A real flap cycle</b><span>A fast downstroke, then a slower upstroke where the wingtips fold back. Eased timing, not constant speed.</span></li>
+    <li><b>Feather texture and details</b><span>About 170 faint scallops on the body, a glossy rim light, a two-part beak, a gold-ringed eye and orange feet.</span></li>
+  </ul>
+</main>
+</body>
+</html>
