@@ -103,6 +103,10 @@
     ctx.fillStyle = g; ctx.fill();
     ctx.lineWidth = 0.9; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
 
+    if (f.edge) {
+      ctx.beginPath(); smoothPath(trail.slice(5).concat(lead.slice(5).reverse()));
+      ctx.lineWidth = 1.3; ctx.strokeStyle = rgb(shadeC(f.tip, shade * 1.35), 0.45); ctx.stroke();
+    }
     if (f.detail) {
       // dark centre along the shaft (feathers are darker in the middle, paler at the fringe)
       const cl = [], ct = [];
@@ -146,40 +150,40 @@
   // ---------- wing model ----------
   // Feathers are laid out in wing-plane coordinates: u along the span, angle from the span toward the trailing edge.
   const R = rng(7);
-  const PRIM_LEN = [150, 160, 168, 176, 182, 186, 184, 176, 158];
+  const PRIM_LEN = [160, 170, 180, 190, 198, 202, 200, 190, 170];
   const wingFeathers = [];
   // primaries (hand), outermost drawn first
   for (let j = 8; j >= 0; j--) {
-    wingFeathers.push({ kind: 'prim', frame: 'hand', u: j * 5, v: 4, ang: 74 - j * 8.2, len: PRIM_LEN[j], w: 21 - j * 0.6, jit: (R() - 0.5) * 3 });
+    wingFeathers.push({ kind: 'prim', frame: 'hand', u: j * 5, v: 4, ang: 74 - j * 8.2, len: PRIM_LEN[j], w: 27 - j * 0.6, jit: (R() - 0.5) * 3 });
   }
   // secondaries + tertials (arm), outer first
   for (let i = 9; i >= 0; i--) {
-    wingFeathers.push({ kind: 'sec', frame: 'arm', u: 6 + i * 10.5, v: 6, ang: 92 - i * 1.6, len: 108 + i * 1.5, w: 23, jit: (R() - 0.5) * 3 });
+    wingFeathers.push({ kind: 'sec', frame: 'arm', u: 6 + i * 10.5, v: 6, ang: 92 - i * 1.6, len: 112 + i * 1.5, w: 28, jit: (R() - 0.5) * 3 });
   }
   // primary coverts
   for (let j = 6; j >= 0; j--) {
-    wingFeathers.push({ kind: 'cov', frame: 'hand', u: j * 4, v: -2, ang: 62 - j * 7, len: 62 - j, w: 17 });
+    wingFeathers.push({ kind: 'cov', frame: 'hand', u: j * 4, v: -2, ang: 62 - j * 7, len: 66 - j, w: 21 });
   }
   // greater coverts
   for (let i = 10; i >= 0; i--) {
-    wingFeathers.push({ kind: 'cov', frame: 'arm', u: 2 + i * 10, v: -2, ang: 88, len: 58, w: 19 });
+    wingFeathers.push({ kind: 'cov', frame: 'arm', u: 2 + i * 10, v: -2, ang: 88, len: 64, w: 22 });
   }
   // median / lesser coverts
   for (let i = 12; i >= 0; i--) {
-    wingFeathers.push({ kind: 'les', frame: 'arm', u: 0 + i * 8.6, v: -6, ang: 84, len: 34, w: 15 });
+    wingFeathers.push({ kind: 'les', frame: 'arm', u: 0 + i * 8.6, v: -6, ang: 84, len: 38, w: 17 });
   }
 
   const STYLE = {
     near: {
-      prim: { base: [10, 10, 12], mid: [34, 33, 36], tip: [158, 148, 138], midAt: 0.42, lead: 0.28, trail: 0.72, round: 0.8, detail: true },
-      sec:  { base: [10, 10, 12], mid: [30, 30, 33], tip: [120, 113, 107], midAt: 0.45, lead: 0.42, trail: 0.58, round: 0.78, detail: true },
-      cov:  { base: [9, 9, 11], mid: [20, 20, 23], tip: [70, 68, 70], midAt: 0.5, lead: 0.45, trail: 0.55, round: 0.6, detail: false },
-      les:  { base: [8, 8, 10], mid: [16, 16, 19], tip: [42, 43, 48], midAt: 0.5, lead: 0.5, trail: 0.5, round: 0.5, detail: false },
+      prim: { base: [10, 10, 12], mid: [44, 41, 40], tip: [176, 163, 150], midAt: 0.3, lead: 0.28, trail: 0.72, round: 0.8, detail: true },
+      sec:  { base: [10, 10, 12], mid: [40, 38, 38], tip: [158, 146, 134], midAt: 0.32, lead: 0.42, trail: 0.58, round: 0.7, detail: true },
+      cov:  { base: [9, 9, 11], mid: [26, 25, 27], tip: [112, 104, 98], midAt: 0.45, lead: 0.45, trail: 0.55, round: 0.55, detail: false, edge: true },
+      les:  { base: [8, 8, 10], mid: [20, 20, 23], tip: [64, 62, 64], midAt: 0.5, lead: 0.5, trail: 0.5, round: 0.5, detail: false, edge: true },
     },
     far: {
-      prim: { base: [10, 11, 14], mid: [40, 44, 54], tip: [150, 163, 190], midAt: 0.4, lead: 0.28, trail: 0.72, round: 0.8, detail: true },
-      sec:  { base: [10, 11, 14], mid: [36, 40, 50], tip: [122, 134, 160], midAt: 0.45, lead: 0.42, trail: 0.58, round: 0.78, detail: true },
-      cov:  { base: [9, 9, 12], mid: [22, 24, 30], tip: [70, 78, 96], midAt: 0.5, lead: 0.45, trail: 0.55, round: 0.6, detail: false },
+      prim: { base: [10, 11, 14], mid: [46, 50, 62], tip: [166, 178, 202], midAt: 0.3, lead: 0.28, trail: 0.72, round: 0.8, detail: true },
+      sec:  { base: [10, 11, 14], mid: [40, 44, 56], tip: [140, 152, 178], midAt: 0.35, lead: 0.42, trail: 0.58, round: 0.78, detail: true },
+      cov:  { base: [9, 9, 12], mid: [24, 27, 34], tip: [92, 102, 124], midAt: 0.45, lead: 0.45, trail: 0.55, round: 0.55, detail: false, edge: true },
       les:  { base: [8, 8, 10], mid: [18, 19, 24], tip: [44, 48, 58], midAt: 0.5, lead: 0.5, trail: 0.5, round: 0.5, detail: false },
     },
   };
@@ -187,9 +191,9 @@
   const ARM = 98;
   function drawWing(side, phiArm, phiHand, fold) {
     const s = side === 'near' ? 1 : -1;
-    const shoulder = side === 'near' ? [34, 22, 20] : [52, 26, -20];
+    const shoulder = side === 'near' ? [26, 16, 18] : [56, 22, -18];
     // the far wing sweeps back when level so it tucks behind the body instead of poking out past the head
-    const farSweep = s < 0 ? -0.75 * Math.cos(phiArm) ** 2 : 0;
+    const farSweep = s < 0 ? -0.75 * Math.cos(phiArm) ** 2 + 0.55 * Math.max(0, Math.sin(phiArm)) : 0.15 * Math.max(0, Math.sin(phiArm));
     const sweepA = 0.12 - 0.25 * fold + farSweep, sweepH = 0.05 - 0.5 * fold + farSweep * 1.3;
     const spanA = norm([sweepA, Math.sin(phiArm), s * Math.cos(phiArm)]);
     const spanH = norm([sweepH, Math.sin(phiHand), s * Math.cos(phiHand)]);
@@ -235,7 +239,7 @@
   function drawTail(spreadK, droop) {
     const a = norm([-1, -0.42 - droop, 0]);
     const b = norm([0, -0.75, 0.66]);
-    const f = { base: [10, 10, 12], mid: [28, 28, 31], tip: [112, 106, 102], midAt: 0.5, lead: 0.46, trail: 0.54, round: 0.86, detail: true };
+    const f = { base: [10, 10, 12], mid: [28, 28, 31], tip: [150, 140, 130], midAt: 0.38, lead: 0.46, trail: 0.54, round: 0.86, detail: true };
     const order = [];
     for (let i = 0; i < TAIL_N; i++) order.push(i);
     // outer feathers first, central pair on top
@@ -244,15 +248,15 @@
     const shade = 0.55 + 0.6 * Math.abs(dot(n, LIGHT));
     for (const i of order) {
       const k = i / (TAIL_N - 1) - 0.5;
-      const sAng = k * 1.15 * spreadK;
+      const sAng = k * 1.55 * spreadK;
       const dir = norm(add(mul(a, Math.cos(sAng)), mul(b, Math.sin(sAng))));
       const perp = norm(cross(dir, n));
-      const base = add([-88, 6, 0], mul(b, k * 18));
-      const len = 150 - Math.abs(k) * 22;
-      drawFeather(base, dir, perp, len, 27, f, shade);
+      const base = add([-100, 2, 0], mul(b, k * 22));
+      const len = 172 - Math.abs(k) * 26;
+      drawFeather(base, dir, perp, len, 33, f, shade);
     }
     // undertail coverts over the base of the tail
-    const c = proj([-86, 2, 0]);
+    const c = proj([-98, 0, 0]);
     const g = ctx.createRadialGradient(c[0], c[1], 4, c[0], c[1], 42);
     g.addColorStop(0, 'rgba(14,14,17,1)'); g.addColorStop(0.7, 'rgba(14,14,17,0.85)'); g.addColorStop(1, 'rgba(14,14,17,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(c[0], c[1], 44, 30, -0.3, 0, 7); ctx.fill();
@@ -263,14 +267,14 @@
   const bodyCanvas = document.createElement('canvas');
   function bodySilhouette(c) {
     c.beginPath();
-    c.moveTo(-104, -8);
-    c.bezierCurveTo(-62, -40, 4, -60, 66, -54);
-    c.bezierCurveTo(100, -50, 124, -22, 117, 6);
-    c.bezierCurveTo(110, 46, 52, 70, 2, 66);
-    c.bezierCurveTo(-44, 62, -80, 42, -104, 18);
+    c.moveTo(-114, -6);
+    c.bezierCurveTo(-70, -34, 0, -48, 62, -44);
+    c.bezierCurveTo(92, -42, 110, -24, 108, -2);
+    c.bezierCurveTo(100, 34, 50, 52, 0, 50);
+    c.bezierCurveTo(-46, 48, -86, 30, -114, 12);
     c.closePath();
-    c.moveTo(168, -60); c.arc(128, -60, 40, 0, Math.PI * 2);           // head
-    c.moveTo(146, -32); c.ellipse(102, -36, 46, 40, -0.25, 0, Math.PI * 2); // neck
+    c.moveTo(151, -46); c.arc(118, -46, 33, 0, Math.PI * 2);           // head
+    c.moveTo(132, -28); c.ellipse(94, -28, 38, 32, -0.3, 0, Math.PI * 2); // neck
   }
   function buildBody() {
     const { x0, y0, w, h, res } = BODY;
@@ -280,7 +284,7 @@
     const r = rng(42);
 
     // far foot (behind the body)
-    drawFoot(c, 30, 46, 0.78, true);
+    drawFoot(c, 32, 36, 0.78, true);
 
     bodySilhouette(c);
     const g = c.createRadialGradient(40, -40, 10, 20, 0, 150);
@@ -291,14 +295,14 @@
     bodySilhouette(c); c.clip('nonzero');
 
     // glossy sheen on the back and crown
-    let sh = c.createRadialGradient(30, -58, 4, 30, -58, 90);
+    let sh = c.createRadialGradient(30, -46, 4, 30, -46, 85);
     sh.addColorStop(0, 'rgba(120,130,155,0.30)'); sh.addColorStop(1, 'rgba(120,130,155,0)');
     c.fillStyle = sh; c.fillRect(-140, -125, 380, 250);
-    sh = c.createRadialGradient(118, -88, 2, 118, -88, 40);
+    sh = c.createRadialGradient(110, -70, 2, 110, -70, 34);
     sh.addColorStop(0, 'rgba(140,150,175,0.35)'); sh.addColorStop(1, 'rgba(140,150,175,0)');
     c.fillStyle = sh; c.fillRect(-140, -125, 380, 250);
     // shadowed belly
-    sh = c.createLinearGradient(0, 10, 0, 70);
+    sh = c.createLinearGradient(0, 5, 0, 55);
     sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.45)');
     c.fillStyle = sh; c.fillRect(-140, -125, 380, 250);
 
@@ -306,19 +310,19 @@
     for (let i = 0; i < 6000; i++) {
       const x = -110 + r() * 290, y = -105 + r() * 175;
       if (!c.isPointInPath(x * res - x0 * res, y * res - y0 * res, 'nonzero')) continue;
-      const head = Math.hypot(x - 128, y + 60) < 42;
-      const size = head ? 1.6 + r() * 2 : 2.5 + r() * 4.5;
+      const head = Math.hypot(x - 118, y + 46) < 34;
+      const size = head ? 1.4 + r() * 1.6 : 2.5 + r() * 3.5;
       const flow = Math.PI + (r() - 0.5) * 0.6 + (y > 20 ? 0.35 : 0) + (head ? -0.2 : 0);
       const light = r() < 0.55;
-      c.strokeStyle = light ? `rgba(150,158,175,${0.06 + r() * 0.16})` : `rgba(0,0,0,${0.25 + r() * 0.3})`;
+      c.strokeStyle = light ? `rgba(150,158,175,${0.10 + r() * 0.2})` : `rgba(0,0,0,${0.25 + r() * 0.3})`;
       c.lineWidth = 0.6 + r() * 0.7;
       c.beginPath(); c.arc(x, y, size, flow - 1.1, flow + 1.1); c.stroke();
     }
     // paler scalloping on the lower belly / thighs (as on the reference)
     for (let i = 0; i < 260; i++) {
-      const x = -60 + r() * 110, y = 22 + r() * 46;
+      const x = -60 + r() * 110, y = 14 + r() * 38;
       const s = 2 + r() * 3.5;
-      const fade = Math.max(0, 1 - Math.hypot((x + 5) / 60, (y - 50) / 26));
+      const fade = Math.max(0, 1 - Math.hypot((x + 5) / 60, (y - 38) / 22));
       c.strokeStyle = `rgba(185,188,196,${(0.08 + r() * 0.22) * fade})`;
       c.lineWidth = 0.8 + r() * 0.8;
       c.beginPath(); c.arc(x, y, s, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
@@ -327,15 +331,17 @@
 
     // rim light along the back
     c.save();
-    c.beginPath(); c.moveTo(-100, -12); c.bezierCurveTo(-60, -42, 4, -62, 66, -56);
+    c.beginPath(); c.moveTo(-110, -10); c.bezierCurveTo(-68, -36, 0, -50, 62, -46);
     c.lineWidth = 2; c.strokeStyle = 'rgba(160,170,190,0.18)'; c.stroke();
-    c.beginPath(); c.arc(128, -60, 40, Math.PI * 1.05, Math.PI * 1.75);
+    c.beginPath(); c.arc(118, -46, 33, Math.PI * 1.05, Math.PI * 1.75);
     c.lineWidth = 2; c.strokeStyle = 'rgba(170,180,200,0.22)'; c.stroke();
     c.restore();
 
+    c.save(); c.translate(118, -46); c.scale(0.85, 0.85); c.translate(-128, 60);
     drawBeak(c);
     drawEye(c);
-    drawFoot(c, 14, 50, 1, false);
+    c.restore();
+    drawFoot(c, 16, 40, 1, false);
   }
 
   function drawBeak(c) {
@@ -472,7 +478,7 @@
     // wingbeat phase: quick, powerful downstroke (45%), softer folded upstroke (55%)
     const p = (wingT / PERIOD) % 1;
     const th = p < 0.45 ? Math.PI * p / 0.45 : Math.PI + Math.PI * (p - 0.45) / 0.55;
-    const phiArm = rad(14 + 50 * Math.cos(th));                  // +64° (up) … -36° (down)
+    const phiArm = rad(18 + 54 * Math.cos(th));                  // +72° (up) … -36° (down)
     const phiHand = phiArm + rad(22 * Math.sin(th) + 8);           // hand lags behind the arm
     const fold = Math.pow(Math.max(0, -Math.sin(th)), 0.9) * 0.85;  // folds on the upstroke
 
@@ -480,10 +486,10 @@
     ctx.clearRect(0, 0, W, H);
     drawSky(simT);
 
-    const S = Math.min(W / 760, H / 640);
+    const S = Math.min(W / 820, H / 760);
     const cx = W * 0.5 + Math.sin(simT * 0.35) * W * 0.04 - 10 * S;
-    const cy = H * 0.56 + Math.sin(simT * 0.5) * H * 0.03 + 9 * Math.cos(th) * S;
-    const tilt = -0.2 + 0.05 * Math.sin(simT * 0.5) - 0.03 * Math.cos(th);
+    const cy = H * 0.57 + Math.sin(simT * 0.5) * H * 0.03 + 9 * Math.cos(th) * S;
+    const tilt = -0.32 + 0.05 * Math.sin(simT * 0.5) - 0.03 * Math.cos(th);
 
     ctx.save();
     ctx.translate(cx, cy); ctx.scale(S, S); ctx.rotate(tilt);
