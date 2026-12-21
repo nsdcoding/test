@@ -12,3 +12,9 @@ move through a single drawn world, with no cuts or slides.
 - `render.sh` renders 8 chunks in parallel and joins them. `post.sh` adds bloom, grain, vignette, subtitles and loudness → `the_river.mp4`.
 
 Rebuild: `python tts.py` (needs SA creds), then `python mix.py && python subs.py && ./render.sh && ./post.sh`.
+
+## Vertical 9:16 (Shorts)
+
+The same film, with the camera re-framed for a tall frame (`VERT=1` in `film.py`). The view is tighter on the river, wider for the bend and the finale, and the subtitles sit above the Shorts UI.
+
+Rebuild: `VERT=1 python subs.py && ./render_v.sh && ./post_v.sh` → `the_river_shorts.mp4` (1080×1920).

@@ -1,5 +1,7 @@
 """Small subtitle strip near the bottom -> build/subs.ass"""
+import os
 from timeline import B, END
+VERT = os.environ.get("VERT") == "1"
 
 PH = [  # (line, start, end, text) - times inside each narration line
     (0, 0.75, 3.5, "Every life begins as a single drop."),
@@ -42,13 +44,13 @@ def ts(x):
 
 head = """[Script Info]
 ScriptType: v4.00+
-PlayResX: 1920
-PlayResY: 1080
+PlayResX: {W}
+PlayResY: {H}
 WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Sub,Caladea,40,&H20D3E6ED,&H000000FF,&H00000000,&H90000000,0,1,0,0,100,100,1.2,0,1,0,1.6,2,200,200,62,1
+Style: Sub,Caladea,{FS},&H20D3E6ED,&H000000FF,&H00000000,&H90000000,0,1,0,0,100,100,1.2,0,1,0,1.6,2,{ML},{ML},{MV},1
 Style: Title,Caladea,64,&H10D3E6ED,&H000000FF,&H00000000,&H00000000,0,1,0,0,100,100,14,0,1,0,0,5,0,0,0,1
 
 [Events]
@@ -58,6 +60,13 @@ ev = []
 for i, a, b, txt in PH:
     ev.append(f"Dialogue: 0,{ts(B[i] + a)},{ts(B[i] + b)},Sub,,0,0,0,,{{\\fad(260,320)}}{txt}")
 ev.append(f"Dialogue: 0,{ts(0.3)},{ts(1.9)},Title,,0,0,0,,{{\\fad(500,600)\\fs46}}the river")
-ev.append(f"Dialogue: 0,{ts(END - 3.6)},{ts(END - 0.6)},Title,,0,0,0,,{{\\fad(900,900)\\pos(960,330)}}flow")
-open("build/subs.ass", "w").write(head + "\n".join(ev) + "\n")
+ev.append(f"Dialogue: 0,{ts(END - 3.6)},{ts(END - 0.6)},Title,,0,0,0,,{{\\fad(900,900)\\pos({{FX}},{{FY}})}}flow")
+if VERT:
+    P = dict(W=1080, H=1920, FS=54, ML=110, MV=600, FX=540, FY=700)
+else:
+    P = dict(W=1920, H=1080, FS=40, ML=200, MV=62, FX=960, FY=330)
+head = head.replace("{W}", str(P["W"])).replace("{H}", str(P["H"])).replace("{FS}", str(P["FS"]))
+head = head.replace("{ML}", str(P["ML"])).replace("{MV}", str(P["MV"]))
+ev = [e.replace("{FX}", str(P["FX"])).replace("{FY}", str(P["FY"])) for e in ev]
+open("build/subs_v.ass" if VERT else "build/subs.ass", "w").write(head + "\n".join(ev) + "\n")
 print(len(ev), "events")

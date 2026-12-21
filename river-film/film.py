@@ -11,6 +11,8 @@ from scipy.interpolate import CubicSpline, PchipInterpolator
 from timeline import B, D, END
 
 FW0 = 14.222  # default frame width
+VERT = os.environ.get("VERT") == "1"   # 9:16 shorts version
+ASP = 16 / 9 if VERT else 9 / 16       # frame height / frame width
 
 # ------------------------------------------------------------------ helpers
 def cl(x):
@@ -158,12 +160,21 @@ def camera_state(t):
     ws = np.exp(-np.arange(8) * 0.45)
     f = sum(w * head(t - k * 0.16) for k, w in enumerate(ws)) / ws.sum()
     off = keys([(a, np.array([*b, 0.0])) for a, b in OFF], t, sm)
+    if VERT:
+        kv = float(keys(VK, t))
+        off = off * np.array([kv, 1, 0])
     follow = f + off
     wt = float(keys([(a, b) for a, b, _ in OVR], t))
     oc = keys([(a, np.array([*c, 0.0])) for a, _, c in OVR], t)
     c = follow * (1 - wt) + oc * wt
     fw = float(keys(WID, t))
     z = fw / FW0
+    if VERT:
+        # narrower, taller frame; sizes stay pixel-consistent with the wide film
+        fw = fw * kv
+        z = fw / (FW0 * 9 / 16)
+        if wt < 0.999:
+            c = c - p3(0, 0.07 * fw * ASP * (1 - wt))  # keep the river a little above the captions
     # restless shake while rushing, thuds when stones land
     sh = 0.05 * env(t, W(2, 1.8), B[3] - 0.2, 1.0, 1.0)
     c = c + z * sh * p3(np.sin(t * 31) + np.sin(t * 17 + 2), np.cos(t * 27) + np.sin(t * 13))
@@ -172,6 +183,15 @@ def camera_state(t):
         if 0 < k < 1:
             c = c + p3(0, 0.09 * (1 - k) ** 2 * np.sin(k * 40))
     return c, fw, z
+
+# vertical frame width as a fraction of the wide frame's width
+VK = [
+    (0, 0.52), (B[5] + 0.2, 0.52), (W(5, 2.6), 0.76), (B[6] - 1.2, 0.76), (B[6] + 1.2, 0.52),
+    (B[8], 0.52), (W(8, 4.6), 0.64), (W(9, 1.6), 0.62), (W(9, 5.4), 0.64), (W(10, 1.8), 0.64),
+    (W(10, 3.9), 1.0), (END, 1.0),
+]
+if VERT:
+    OVR = [(a, w, (x, y + (1.5 if x > 150 else 0))) for a, w, (x, y) in OVR]
 
 STONE_T = [W(3, 1.5), W(3, 2.9), W(3, 4.2), W(3, 5.5)]
 
@@ -302,7 +322,7 @@ class Film(MovingCameraScene):
 
         def atmos(t, cam):
             c, fw, z = cam
-            fh = fw * 9 / 16
+            fh = fw * ASP
             fade_far = 1 - 0.85 * seg(fw, 20, 60)
             for L in layers:
                 Wb, Hb = fw * 1.15, fh * 1.15
@@ -408,7 +428,7 @@ class Film(MovingCameraScene):
 
         def speed(t, cam):
             c, fw, z = cam
-            fh = fw * 9 / 16
+            fh = fw * ASP
             e = env(t, W(2, 1.9), B[3] - 0.2, 1.2, 1.4) * (1 + 0.6 * env(t, W(2, 6.5), W(2, 9.4), 0.3, 0.5))
             for i, ln in enumerate(sl):
                 span = fw + 2 * sl_len[i] * z
@@ -526,7 +546,7 @@ class Film(MovingCameraScene):
 
         def snow(t, cam):
             c, fw, z = cam
-            fh = fw * 9 / 16
+            fh = fw * ASP
             e = env(t, W(6, 1.4), W(6, 4.4), 0.8, 1.0)
             for f, base, x0, ph, sp, rot, s in flakes:
                 if e <= 0:
@@ -874,7 +894,7 @@ class Film(MovingCameraScene):
             c, fw, z = cam
             frame.set_width(fw)
             frame.move_to(c)
-            self.bg.stretch_to_fit_width(fw * 1.2).stretch_to_fit_height(fw * 9 / 16 * 1.2).move_to(c)
+            self.bg.stretch_to_fit_width(fw * 1.2).stretch_to_fit_height(fw * ASP * 1.2).move_to(c)
             self.bg.set_fill(keys(BG, t, sm), 1)
             for f in self.actors:
                 f(t, cam)
