@@ -47,7 +47,7 @@ be like water, life philosophy, philosophy of life, life is a river, philosophy 
 ## 2. The Cave (1:41)
 
 **File:** `cave-film/the_cave.mp4`
-**Thumbnail:** `thumb_cave.jpg` ("LIVING IN SHADOWS?")
+**Thumbnail:** `thumb_cave.jpg` ("THE CAVE IS IN YOUR MIND")
 
 **Title:**
 Plato's Allegory of the Cave, Explained in 100 Seconds
