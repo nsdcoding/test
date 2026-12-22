@@ -223,6 +223,17 @@ CAM = [
     (B[17] + 4.4, (112.5, 0.9, 14.5)), (END - 1.0, (98, 3.0, 84)), (END, (98, 3.0, 85)),
 ]
 
+YA0, YA1, YPER = B[2] + 0.3, B[2] + 5.0, 0.94
+def sky_light(t):
+    """(day, moon): how much the racing sun lights the world, and how deep the moonlit night is"""
+    if not (YA0 < t < YA1):
+        return 0.0, 0.0
+    k = (t - YA0) / YPER
+    f = k % 1
+    e = env(t, YA0, YA1, 0.35, 0.5)
+    lift = np.sin(PI * f) ** 0.6 * e
+    return (lift, 0.0) if int(k) % 2 == 0 else (0.0, lift)
+
 def camera_state(t):
     cx, cy, lw = keys([(a, np.array([v[0], v[1], np.log(v[2])])) for a, v in CAM], t)
     w = float(np.exp(lw))
@@ -273,7 +284,7 @@ class Theseus(MovingCameraScene):
                     pos = c + p3((u - 0.5) * Wb, (v - 0.5) * Hb)
                     edge = min(u, 1 - u, v, 1 - v) * 12
                     under = 1.0 if isinstance(d, list) else sm((pos[1] + 0.9) / 0.6)   # no stars under the sea line
-                    o = L_["op"][i] * (0.65 + 0.35 * np.sin(t * 0.9 + L_["ph"][i])) * min(1, edge) * under
+                    o = (1 - sky_light(t)[0]) * L_["op"][i] * (0.65 + 0.35 * np.sin(t * 0.9 + L_["ph"][i])) * min(1, edge) * under
                     if isinstance(d, list):
                         for q, dd in enumerate(d):
                             place_circle(dd, pos, L_["r"][i] * z * (1 - 0.22 * q), L_["col"][i], o * 0.4)
@@ -297,16 +308,18 @@ class Theseus(MovingCameraScene):
         moonglint = [circle(26) for _ in range(9)]
         self.add(*moonglint)
         sun = Glow(self, z=-30, rmax=34, core=0.0, gop=0.055, n=44)
-        years = Glow(self, z=-29, rmax=5, core=1.0, gop=0.14, n=10)
+        years = Glow(self, z=-29, rmax=6, core=1.0, gop=0.12, n=16)
 
         def sea(t, cam):
             c, w, z = cam
             zs = z ** 0.8
             sc = keys(SEA, t, sm)
+            day, mn = sky_light(t)
+            sc = mix(mix(sc, "#3F6F96", 0.75 * day), "#04070E", 0.4 * mn)
             for j, (b, op) in enumerate(bands):
-                b.set_fill(mix(sc, "#1E3550", 0.35 - 0.1 * j) if j == 0 else mix(sc, "#060A12", 0.15 * j), op)
+                b.set_fill(mix(sc, mix("#1E3550", "#8DB4D2", day), 0.35 - 0.1 * j) if j == 0 else mix(sc, "#060A12", 0.15 * j * (1 - day)), op)
             dawn = sm(seg(t, B[17] + 0.5, END - 2))
-            horizon.set_stroke(mix("#3A5878", "#E8B486", dawn), 1.4 * zs, opacity=0.6)
+            horizon.set_stroke(mix(mix("#3A5878", "#E8B486", dawn), "#DCEBF5", day), 1.4 * zs, opacity=0.6 + 0.3 * day)
             x0, x1 = c[0] - w * 0.6, c[0] + w * 0.6
             xs = np.linspace(x0, x1, 70)
             for j, m in enumerate(waves):
@@ -314,8 +327,8 @@ class Theseus(MovingCameraScene):
                 y = -1.0 - d + 0.04 * (1 + d) * np.sin(xs * (2.2 / (1 + d)) + t * (0.9 - 0.06 * j) + j * 1.7) \
                     + 0.02 * (1 + d) * np.sin(xs * (5.1 / (1 + d)) - t * 1.3 + j)
                 m.set_points_smoothly([p3(x, yy) for x, yy in zip(xs, y)])
-                m.set_stroke(mix("#5E7E9E", "#E8B486", dawn * 0.6), (0.8 + 0.5 * d) * zs, opacity=0.16 + 0.03 * j)
-            mo = 1 - sm(seg(t, B[16], B[17] + 2))
+                m.set_stroke(mix(mix("#5E7E9E", "#E8B486", dawn * 0.6), "#D6E8F4", 0.8 * day), (0.8 + 0.5 * d) * zs, opacity=0.16 + 0.03 * j + 0.2 * day)
+            mo = (1 - sm(seg(t, B[16], B[17] + 2))) * (1 - env(t, YA0 - 0.3, YA1 + 0.3, 0.4, 0.5))
             mp = p3(11.5, 3.4)
             moon.set(mp, 0.42, "#EAE6DA", 0.9 * mo, "#9FB4CC")
             for q, g in enumerate(moonglint):
@@ -324,14 +337,14 @@ class Theseus(MovingCameraScene):
             sun.set(p3(141, -1.0 + 1.0 * sm(seg(t, B[17] + 1, END))), 1.0, "#F2B27A",
                     sm(seg(t, B[17] + 0.5, END - 1.0)), "#E8945E")
             # over the years: suns and moons race across the sky
-            a0, a1 = B[2] + 0.4, B[2] + 5.0
-            if a0 < t < a1:
-                k = (t - a0) / 0.75
+            if YA0 < t < YA1:
+                k = (t - YA0) / YPER
                 f = k % 1
                 isun = int(k) % 2 == 0
-                pos = HAR + p3(-9 + 18 * f, 1.8 + 3.0 * np.sin(PI * f))
-                years.set(pos, 0.3, "#F4D7A0" if isun else "#E6E9EF", 0.85 * np.sin(PI * f) * env(t, a0, a1, 0.4, 0.6),
-                          "#E8B070" if isun else "#9FB4CC")
+                pos = HAR + p3(-10 + 20 * f, 0.6 + 4.6 * np.sin(PI * f))
+                e = min(1.0, 4 * np.sin(PI * f)) * env(t, YA0, YA1, 0.35, 0.5)
+                years.set(pos, 0.42 if isun else 0.32, "#FFF1CF" if isun else "#E6E9EF", e,
+                          "#F6C978" if isun else "#9FB4CC")
             else:
                 years.set(HAR, 0.01, CREAM, 0)
         A(sea)
@@ -363,8 +376,9 @@ class Theseus(MovingCameraScene):
         def harbour(t, cam):
             c, w, z = cam
             zs = z ** 0.8
-            hill.set_fill(mix("#0F1729", "#2A2230", sm(seg(t, B[17], END))), 1)
-            temple.set_stroke("#D9CFB8", 1.2 * zs, opacity=0.4)
+            day, mn = sky_light(t)
+            hill.set_fill(mix(mix("#0F1729", "#2A2230", sm(seg(t, B[17], END))), "#4F6A7A", 0.8 * day), 1)
+            temple.set_stroke(mix("#D9CFB8", "#FFFFFF", day), 1.2 * zs, opacity=0.4 + 0.4 * day)
             for q, (l, p) in enumerate(zip(lights, LPOS)):
                 place_circle(l, p, 0.035, "#F0C98A", 0.6 * (0.7 + 0.3 * np.sin(t * 1.3 + q * 1.7)))
             pier.set_stroke("#8A7A66", 1.8 * zs, opacity=0.75)
@@ -584,11 +598,43 @@ class Theseus(MovingCameraScene):
         self.add(*pdots)
         metxt = Text("me", font="Caladea", slant=ITALIC, color=CREAM).set_z_index(60).scale(0.36).move_to(YC + p3(-1.3, 2.05))
         self.add(metxt)
-        vers = [Orb(self, z=40, halo=4.0, n=10, gop=0.14) for _ in VER]
+        AV = [B[14] + 5.6] + [B[14] + 6.6 + 0.55 * k for k in range(6)]
+        HV = 0.13
+        VR = [0.95 + 0.07 * k for k in range(7)]
+        VPAL = [["#F2D9A6", "#E8C48E", "#EBCFA0", "#DDB98A"], ["#E8C9A0", "#F0D2AE", "#D9B39A"], ["#D9B3A8", "#E4BFB6", "#C9A0A6"],
+                ["#BFC7A8", "#CFD6B4", "#A9BE8F"], ["#A9C4C8", "#9DB7D5", "#B8D0D2"], ["#C9B6D8", "#B7A6CE", "#D4A5B8"],
+                ["#E9D2B0", "#F2DFC0", "#DCC59E"]]
+        VC = []          # every cell of every version: target, colour, start, delay
+        for k, P in enumerate(VER):
+            prev = [c_ for c_ in VC if c_["v"] == k - 1]
+            for q in range(-9, 10):
+                for r in range(-9, 10):
+                    off = p3(HV * np.sqrt(3) * (q + r / 2), HV * 1.5 * r)
+                    if np.linalg.norm(off) >= VR[k]:
+                        continue
+                    if k > 0 and RNG.uniform() < 0.62:                      # carried over from the version before
+                        src = prev[RNG.integers(0, len(prev))]
+                        col, start, kind = src["col"], src["tgt"], 1
+                    else:                                                    # something new
+                        d_ = RNG.normal(0, 1, 2); d_ = d_ / np.linalg.norm(d_)
+                        col = VPAL[k][RNG.integers(0, len(VPAL[k]))]
+                        start, kind = P + p3(*(d_ * RNG.uniform(1.8, 3.0))), 0
+                    VC.append(dict(v=k, tgt=P + off, col=col, start=start, kind=kind,
+                                   dl=RNG.uniform(0, 0.55), ph=RNG.uniform(0, 6.28), m=RegularPolygon(n=6, radius=HV * 0.92, start_angle=PI / 6).set_z_index(40)))
+        self.add(*[c_["m"] for c_ in VC])
+        vhalo = [Glow(self, z=37, rmax=3.0, core=0.0, gop=0.07, n=12) for _ in VER]
+        vring = [Circle(radius=1).set_z_index(41) for _ in VER]
+        vpulse = [Circle(radius=1).set_z_index(41) for _ in VER]
+        for r_ in vring + vpulse:
+            r_.set_fill(opacity=0)
+        self.add(*vring, *vpulse)
         vth = [Thread(self, z=36, bend=0.06) for _ in VER[1:]]
-        vm = [circle(41) for _ in range(6 * 6)]
-        self.add(*vm)
-        AV = [B[14] + 5.8] + [B[14] + 6.9 + 0.5 * k for k in range(6)]
+        braid = [VMobject().set_z_index(36) for _ in range(12)]
+        for b_ in braid:
+            b_.set_fill(opacity=0)
+        self.add(*braid)
+        flow = [circle(39) for _ in range(6 * 4)]
+        self.add(*flow)
         locke = Text("John Locke, 1694", font="Caladea", slant=ITALIC, color=CREAM).set_z_index(60).scale(0.62).move_to(p3(76.5, 11.0))
         self.add(locke)
         mem = Glow(self, z=43, rmax=4, core=1.0, gop=0.2, n=10)
@@ -640,19 +686,48 @@ class Theseus(MovingCameraScene):
                 place_circle(d, a_ + (b_ - a_) * u, 0.03, CREAM, 0.75 * pv * seg(dg * 12 - q, 0, 1))
             metxt.set_opacity(0.9 * env(t, B[13] + 7.9, B[14] + 1.6, 0.4, 0.6))
             # the story: each new version joined to the last
-            for k, (o, p) in enumerate(zip(vers, VER)):
-                ap = sm(seg(t, AV[k], AV[k] + 0.6))
-                o.set(p, 0.32 + 0.016 * k, VHUE[k], ap, t, k, glow=1 + 0.8 * memk(t, k))
+            MK = [memk(t, k) for k in range(7)]
+            for c_ in VC:
+                k = c_["v"]
+                st = AV[k] - (0.75 if c_["kind"] else 0.35) + c_["dl"]
+                u = seg(t, st, st + (1.0 if c_["kind"] else 0.7))
+                m = c_["m"]
+                if u <= 0:
+                    m.set_fill(opacity=0).set_stroke(opacity=0); continue
+                a_, b_ = c_["start"], c_["tgt"]
+                arc = p3(0, (0.9 if c_["kind"] else 0.0) * np.sin(PI * u) * (1 if c_["ph"] > 3.14 else -1))
+                br = 0.03 * np.sin(t * 1.3 + c_["ph"])
+                pos = a_ + (b_ - a_) * io(u) + arc + (b_ - VER[k]) * br
+                m.move_to(pos)
+                m.set_fill(mix(c_["col"], "#FFFFFF", 0.25 * (1 - u) + 0.45 * MK[k]), 0.92 * sm(u * 2.5))
+                m.set_stroke("#141020", 0.7 * zs, opacity=0.6 * sm(u * 2.5))
+            for k, P in enumerate(VER):
+                ap = sm(seg(t, AV[k] + 0.2, AV[k] + 1.0))
+                vhalo[k].set(P, VR[k], VHUE[k], (0.8 + 0.6 * MK[k]) * ap, VHUE[k])
+                vring[k].set_width(2 * (VR[k] + 0.14)).move_to(P)
+                vring[k].set_stroke("#F2E8D2", (1.1 + 1.2 * MK[k]) * zs, opacity=0.45 * ap)
+                kk = seg(t, AV[k] + 0.6, AV[k] + 1.8)
+                kp = seg(t, B[15] + 4.0 + (6 - k) * 2.8 / 6 - 0.1, B[15] + 5.4 + (6 - k) * 2.8 / 6)
+                for rr_, uu, amp in ((vpulse[k], max(kk, kp) if kp > 0 else kk, 1.2),):
+                    rr_.set_width(max(0.1, 2 * (VR[k] + 0.2 + amp * eout(uu)))).move_to(P)
+                    rr_.set_stroke(VHUE[k], 1.6 * zs, opacity=0.6 * (1 - uu) * (uu > 0))
             for k, th in enumerate(vth):
-                g = sm(seg(t, AV[k + 1] - 0.35, AV[k + 1] + 0.3))
-                th.set(VER[k], VER[k + 1], mix(VHUE[k], VHUE[k + 1], 0.5), (0.55 + 0.4 * memk(t, k)) * g, (1.8 + 1.2 * memk(t, k)) * zs, t, 0, g, k)
-            for k in range(6):
-                for q in range(6):
-                    m = vm[k * 6 + q]
-                    u = seg(t, AV[k + 1] - 0.55 + 0.05 * q, AV[k + 1] + 0.05 * q)
-                    a_, b_ = VER[k], VER[k + 1]
-                    pos = a_ + (b_ - a_) * io(u) + p3(0, 0.35 * np.sin(PI * u) * (1 if q % 2 else -1))
-                    place_circle(m, pos, 0.04, VHUE[k + 1], 0.9 * (u > 0) * (u < 1))
+                g = sm(seg(t, AV[k + 1] - 0.9, AV[k + 1] + 0.2))
+                a_ = VER[k] + p3(VR[k] + 0.15, 0); b_ = VER[k + 1] - p3(VR[k + 1] + 0.15, 0)
+                th.set(a_, b_, mix(VHUE[k], VHUE[k + 1], 0.5), (0.55 + 0.4 * MK[k]) * g, (1.8 + 1.4 * MK[k]) * zs, t, 0, g, k)
+                d_ = b_ - a_; nrm = p3(-d_[1], d_[0]) / np.linalg.norm(d_)
+                for q in range(2):
+                    st_ = braid[2 * k + q]
+                    if g < 0.02:
+                        st_.set_stroke(opacity=0); continue
+                    ss = np.linspace(0, g, 30)
+                    st_.set_points_smoothly([a_ + d_ * s2 + nrm * 0.12 * np.sin(PI * s2) * np.sin(2.5 * TAU * s2 + q * PI + t * 1.4) for s2 in ss])
+                    st_.set_stroke(mix(VHUE[k], VHUE[k + 1], q), 1.2 * zs, opacity=0.55 * g)
+                for q in range(4):
+                    fm = flow[4 * k + q]
+                    ph_ = (t * 0.45 + q / 4 + k * 0.13) % 1
+                    on_ = g * sm(seg(t, AV[k + 1] + 0.3, AV[k + 1] + 1.0)) * np.sin(PI * ph_)
+                    place_circle(fm, a_ + d_ * ph_ + nrm * 0.06 * np.sin(ph_ * 9 + t), 0.045, "#FFF0CC", 0.9 * on_)
             locke.set_opacity(0.85 * env(t, B[15] + 0.4, B[15] + 8.6, 0.6, 0.8))
             u = seg(t, B[15] + 4.0, B[15] + 6.8)
             s_ = (1 - io(u)) * 6
@@ -673,7 +748,7 @@ class Theseus(MovingCameraScene):
         def voyage_pts(t):
             P, a = shipA_pose(t)
             stern = P[0] - L + 0.1
-            cub = np.array([V6, V6 + p3(7, 0), p3(98, -1.12), p3(106, -1.12)])
+            cub = np.array([V6 + p3(1.55, 0), V6 + p3(8, 0), p3(98, -1.12), p3(106, -1.12)])
             out = []
             for u in np.linspace(0, 1, 40):
                 out.append((1 - u) ** 3 * cub[0] + 3 * (1 - u) ** 2 * u * cub[1] + 3 * (1 - u) * u * u * cub[2] + u ** 3 * cub[3])
@@ -708,7 +783,8 @@ class Theseus(MovingCameraScene):
             frame.set_width(w)
             frame.move_to(c)
             self.bg.stretch_to_fit_width(w * 1.2).stretch_to_fit_height(w * 9 / 16 * 1.2).move_to(c)
-            self.bg.set_fill(keys(BG, t, sm), 1)
+            day, mn = sky_light(t)
+            self.bg.set_fill(mix(mix(keys(BG, t, sm), "#7FA6CC", 0.85 * day), "#03050B", 0.45 * mn), 1)
             hw, hh = w * 0.56, w * 9 / 32 * 1.12
             for f, box in self.actors:
                 if box is not None and not force and (box[1] < c[0] - hw or box[0] > c[0] + hw or

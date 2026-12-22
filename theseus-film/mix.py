@@ -68,8 +68,18 @@ for k in range(8):                                            # cells, replaced
 for k, s_ in enumerate([3.85, 4.6, 5.35, 6.1]):
     chime(W(12, s_), scale[k + 2] * 2, 0.02, 3)
 chime(W(13, 8.0), 440.0, 0.03, 1.5)                          # "me"
-for k in range(7):                                            # each version joined to the last
-    chime(T.B[14] + 5.8 + (0 if k == 0 else 1.1 + 0.5 * (k - 1)), scale[k] * 2, 0.02, 3)
+AVs = [B[14] + 5.6] + [B[14] + 6.6 + 0.55 * k for k in range(6)]
+for k, av in enumerate(AVs):                                  # each version assembles, joined to the last
+    chime(av + 0.15, scale[k] * 2, 0.022, 3)
+    for q in range(5):
+        chime(av - 0.3 + 0.12 * q + rng.uniform(0, 0.05), scale[(k + q * 2) % 7] * 4, 0.006, 6)
+# over the years: each sunrise swells, each moon settles
+for j in range(int((T.YA1 - T.YA0) / T.YPER) + 1):
+    t0 = T.YA0 + j * T.YPER
+    if j % 2 == 0:
+        chime(t0 + 0.25, 440.0, 0.016, 1.8); chime(t0 + 0.32, 554.37, 0.012, 1.8)
+    else:
+        chime(t0 + 0.3, 220.0, 0.014, 2.0)
 for k in range(5):                                            # memory runs back along the thread
     chime(W(15, 4.0) + 0.5 * k, scale[6 - k] * 2, 0.016, 3)
 for k, f in enumerate([220.0, 277.18, 329.63, 440.0]):        # the voyage
