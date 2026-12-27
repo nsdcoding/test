@@ -17,7 +17,8 @@ Files:
 - `timing.py`: line timing, caption chunks and word cue anchors, written to `web/tl.js`.
 - `web/film.js`: the whole world. Every frame is a pure function of t.
 - `shot.js`: headless Chromium renderer (`sheet`, `still`, `render`).
-- `mix.py`: pads, wind, stone sounds, clock ticks and chimes.
+- `mix.py`: pads, wind, clock ticks, chain clinks and chimes (no stone sounds).
+- Finishing pass: an HDR render target, bloom, depth of field, an ACES grade with a warm/cool split, chromatic fringe, a vignette and grain, plus far mountain ranges, clouds, grass and drifting dust.
 - `render.sh`: 4 parallel workers, then mux and loudnorm.
 
 Rebuild: `npm i && python tts.py && python timing.py && python mix.py && ./render.sh`
